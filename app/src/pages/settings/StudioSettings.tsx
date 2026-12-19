@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/I18nProvider'
 import { supabase } from '../../lib/supabase'
 import type { StudioSettings as Settings } from '../../lib/types'
 import { isValidUpiId, upiLink } from '../../lib/upi'
-import { DEFAULT_QUOTATION_TEMPLATES, DEFAULT_TEMPLATES } from '../../lib/whatsapp'
+import { DEFAULT_QUOTATION_TEMPLATES, DEFAULT_REMINDER_TEMPLATES, DEFAULT_TEMPLATES } from '../../lib/whatsapp'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
 
@@ -156,10 +156,11 @@ export function StudioSettings() {
         <h2 className="font-semibold">{t('whatsappMessages')}</h2>
         <p className="text-sm text-slate-600">{t('whatsappHelp')}</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          {(['bill', 'quotation'] as const).flatMap((kind) => (['en', 'ta'] as const).map((l) => {
+          {(['bill', 'quotation', 'reminder'] as const).flatMap((kind) => (['en', 'ta'] as const).map((l) => {
             const key = `${kind}_${l}` as const
-            const label = kind === 'bill' ? (l === 'en' ? t('whatsappBillEn') : t('whatsappBillTa')) : (l === 'en' ? t('whatsappQuotationEn') : t('whatsappQuotationTa'))
-            const placeholder = kind === 'bill' ? DEFAULT_TEMPLATES[l] : DEFAULT_QUOTATION_TEMPLATES[l]
+            const labels = { bill: ['whatsappBillEn', 'whatsappBillTa'], quotation: ['whatsappQuotationEn', 'whatsappQuotationTa'], reminder: ['whatsappReminderEn', 'whatsappReminderTa'] } as const
+            const label = t(labels[kind][l === 'en' ? 0 : 1])
+            const placeholder = { bill: DEFAULT_TEMPLATES, quotation: DEFAULT_QUOTATION_TEMPLATES, reminder: DEFAULT_REMINDER_TEMPLATES }[kind][l]
             return (
               <Field key={key} label={label} optional>
                 {(id) => (

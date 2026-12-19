@@ -39,7 +39,7 @@ async function test(name, fn) {
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
 
 const TABLES = ['studio_settings', 'studio_members', 'customers', 'items', 'packages', 'package_lines', 'quotations', 'bills', 'doc_lines', 'events', 'payments', 'reminders', 'counters', 'bill_totals', 'quotation_totals',
-  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list', 'quotation_list']
+  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list', 'quotation_list', 'dues_list']
 
 await test('Public sign-up is disabled', async () => {
   const { data, error } = await client().auth.signUp({ email: `stranger${Date.now()}@local.test`, password: 'abcdef123456' })
@@ -405,6 +405,49 @@ await test('Cancel bill: blocked while payments exist; undoing a booking reopens
   const { data: shared } = await client().rpc('get_shared_document', { token: (await c.from('bills').select('share_token').eq('id', b.id).single()).data.share_token })
   assert(shared.cancelled === true && shared.payments.length === 0, 'share link shows cancelled, without cancelled payments')
   assert(!(await c.rpc('accept_quotation', { p_id: q.id, p_advance: null })).error, 'reopened quotation can be accepted again')
+})
+
+// ---- M5: money to collect --------------------------------------------------
+await test('Counter part payment without a customer is refused (needs someone to collect from)', async () => {
+  const c = await signedIn(MEMBER)
+  const { error } = await counterBill(c, { p_payment: { method: 'cash', amount: 5000 } })
+  assert(error?.message.includes('customer_required'), `expected customer_required, got ${error?.message}`)
+})
+
+await test('Dues list: only bills with a balance; paid and cancelled bills drop off', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: open } = await counterBill(c, { p_customer: { name: 'Dues A' }, p_payment: null })
+  const { data: paid } = await counterBill(c, { p_customer: { name: 'Dues B' } })
+  const { data: gone } = await counterBill(c, { p_customer: { name: 'Dues C' }, p_payment: null })
+  await c.rpc('cancel_bill', { p_bill: gone.id })
+  const { data: rows } = await c.from('dues_list').select('id, balance, overdue').in('id', [open.id, paid.id, gone.id])
+  assert(rows.length === 1 && rows[0].id === open.id && rows[0].balance === 15000 && rows[0].overdue === false, JSON.stringify(rows))
+  await c.rpc('add_payment', { p_bill: open.id, p_amount: 15000, p_method: 'cash' })
+  const { data: after } = await c.from('dues_list').select('id').eq('id', open.id)
+  assert(after.length === 0, 'fully paid bill leaves the list')
+})
+
+await test('Dues list: overdue after 30 days or once the last event has passed', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: q } = await saveQ(c, { p_events: [{ name: 'Wedding', date: '2020-02-14' }], p_valid_until: '2099-01-01' })
+  const { data: b } = await c.rpc('accept_quotation', { p_id: q.id, p_advance: null })
+  const { data: row } = await c.from('dues_list').select('overdue, last_event_date').eq('id', b.id).single()
+  assert(row.overdue === true && row.last_event_date === '2020-02-14', JSON.stringify(row))
+  const { data: old } = await counterBill(c, { p_customer: { name: 'Old' }, p_payment: null })
+  await c.from('bills').update({ date: '2020-01-01' }).eq('id', old.id)
+  const { data: r2 } = await c.from('dues_list').select('overdue, age_days').eq('id', old.id).single()
+  assert(r2.overdue === true && r2.age_days > 30, JSON.stringify(r2))
+})
+
+await test('Reminders: members can log them, the list shows the last one; non-members cannot', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: b } = await counterBill(c, { p_customer: { name: 'Remind me', phone: `8${String(Date.now()).slice(-9)}` }, p_payment: null })
+  assert(!(await c.from('reminders').insert({ bill_id: b.id, language: 'ta' })).error, 'log reminder')
+  await c.from('reminders').insert({ bill_id: b.id, language: 'en' })
+  const { data: row } = await c.from('dues_list').select('reminder_count, last_reminder_at').eq('id', b.id).single()
+  assert(row.reminder_count === 2 && row.last_reminder_at, JSON.stringify(row))
+  const out = await signedIn(OUTSIDER)
+  assert((await out.from('reminders').insert({ bill_id: b.id })).error, 'outsider cannot log reminders')
 })
 
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')

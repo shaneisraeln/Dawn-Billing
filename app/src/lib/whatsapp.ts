@@ -12,7 +12,7 @@ const BALANCE_LINE: Record<Lang, string> = {
   ta: '\nசெலுத்த வேண்டிய நிலுவை: {balance}',
 }
 
-export type WhatsappTemplates = Partial<Record<'bill_en' | 'bill_ta' | 'quotation_en' | 'quotation_ta', string>>
+export type WhatsappTemplates = Partial<Record<'bill_en' | 'bill_ta' | 'quotation_en' | 'quotation_ta' | 'reminder_en' | 'reminder_ta', string>>
 
 export function billMessage(opts: {
   lang: Lang
@@ -74,5 +74,32 @@ export function quotationMessage(opts: {
     .replaceAll('{link}', opts.link)
 }
 
+const DEFAULT_REMINDER: Record<Lang, string> = {
+  en: 'Dear {customer},\nThis is a gentle reminder from {studio}.\nA balance of {balance} is pending on bill {number}.\nYou can view the bill and pay by UPI here: {link}\nThank you!',
+  ta: 'அன்புள்ள {customer},\n{studio}-இலிருந்து ஒரு அன்பான நினைவூட்டல்.\nபில் {number}-ல் {balance} நிலுவையில் உள்ளது.\nபில்லைப் பார்த்து UPI மூலம் இங்கே செலுத்தலாம்: {link}\nநன்றி!',
+}
+
+export function reminderMessage(opts: {
+  lang: Lang
+  templates?: WhatsappTemplates
+  customer: string
+  studio: string
+  number: string
+  total: number
+  balance: number
+  link: string
+}) {
+  const custom = opts.templates?.[`reminder_${opts.lang}`]?.trim()
+  return (custom || DEFAULT_REMINDER[opts.lang])
+    .replaceAll('{customer}', opts.customer)
+    .replaceAll('{studio}', opts.studio)
+    .replaceAll('{number}', opts.number)
+    .replaceAll('{total}', formatRupees(opts.total))
+    .replaceAll('{balance_line}', '')
+    .replaceAll('{balance}', formatRupees(opts.balance))
+    .replaceAll('{link}', opts.link)
+}
+
+export const DEFAULT_REMINDER_TEMPLATES = DEFAULT_REMINDER
 export const DEFAULT_TEMPLATES = DEFAULT_BILL
 export const DEFAULT_QUOTATION_TEMPLATES = DEFAULT_QUOTATION
