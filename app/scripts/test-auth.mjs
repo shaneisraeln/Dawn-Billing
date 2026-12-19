@@ -39,7 +39,7 @@ async function test(name, fn) {
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
 
 const TABLES = ['studio_settings', 'studio_members', 'customers', 'items', 'packages', 'package_lines', 'quotations', 'bills', 'doc_lines', 'events', 'payments', 'reminders', 'counters', 'bill_totals', 'quotation_totals',
-  'item_categories', 'event_types', 'payment_methods', 'discount_presets']
+  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list']
 
 await test('Public sign-up is disabled', async () => {
   const { data, error } = await client().auth.signUp({ email: `stranger${Date.now()}@local.test`, password: 'abcdef123456' })
@@ -203,6 +203,76 @@ await test('Line discounts reduce totals; percent discounts capped at 100%', asy
   assert(tot.subtotal === 97000 && tot.total === 96000, `totals: ${JSON.stringify(tot)}`)
   const { error } = await c.from('discount_presets').insert({ name_en: 'Too much', kind: 'percent', value: 10001 })
   assert(error, '>100% discount should be refused')
+})
+
+// ---- M2: counter bill ------------------------------------------------------
+const LINE = [{ item_id: null, description: 'Passport photo', qty: 1, rate: 15000, discount: 0 }]
+const counterBill = (c, args) => c.rpc('create_counter_bill', { p_customer: {}, p_lines: LINE, p_discount: 0, p_language: 'en', p_payment: { method: 'cash', amount: 15000 }, ...args })
+
+await test('Non-member cannot create a bill', async () => {
+  const { error } = await counterBill(await signedIn(OUTSIDER), {})
+  assert(error, 'outsider create_counter_bill should fail')
+})
+
+await test('Counter bill: walk-in paid in cash is saved with its payment', async () => {
+  const c = await signedIn(MEMBER)
+  const { data, error } = await counterBill(c, {})
+  assert(!error && /^B-\d{4}$/.test(data.number), `create: ${error?.message}`)
+  const { data: t } = await c.from('bill_totals').select('*').eq('bill_id', data.id).single()
+  assert(t.total === 15000 && t.paid === 15000 && t.status === 'paid', `totals: ${JSON.stringify(t)}`)
+  const { data: shared } = await client().rpc('get_shared_document', { token: data.share_token })
+  assert(shared?.type === 'bill' && shared.payments[0].method_en === 'Cash', 'share link shows the bill and payment')
+})
+
+await test('Counter bill: pay later needs a customer; then shows as unpaid', async () => {
+  const c = await signedIn(MEMBER)
+  const { error } = await counterBill(c, { p_payment: null })
+  assert(error?.message.includes('customer_required'), `expected customer_required, got ${error?.message}`)
+  const { data, error: e2 } = await counterBill(c, { p_payment: null, p_customer: { name: 'Later' } })
+  assert(!e2, `pay later with name: ${e2?.message}`)
+  const { data: row } = await c.from('bill_list').select('status, balance, customer_name').eq('id', data.id).single()
+  assert(row.status === 'unpaid' && row.balance === 15000 && row.customer_name === 'Later', JSON.stringify(row))
+})
+
+await test('Counter bill: same phone reuses the customer; phone is normalized', async () => {
+  const c = await signedIn(MEMBER)
+  const phone = `9${String(Date.now()).slice(-9)}`
+  const a = await counterBill(c, { p_customer: { name: 'Ravi', phone: `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` } })
+  const b = await counterBill(c, { p_customer: { phone } })
+  assert(!a.error && !b.error, `${a.error?.message} ${b.error?.message}`)
+  const { data: bills } = await c.from('bills').select('customer_id').in('id', [a.data.id, b.data.id])
+  assert(bills[0].customer_id === bills[1].customer_id, 'both bills should share one customer')
+  const { data: cust } = await c.from('customers').select('name, phone').eq('id', bills[0].customer_id).single()
+  assert(cust.phone === phone && cust.name === 'Ravi', JSON.stringify(cust))
+  const { error } = await counterBill(c, { p_customer: { phone: '12345' } })
+  assert(error?.message.includes('bad_phone'), 'short phone refused')
+})
+
+await test('Counter bill: bad amounts and discounts are refused and nothing is half-saved', async () => {
+  const c = await signedIn(MEMBER)
+  const before = (await c.from('bills').select('id', { count: 'exact', head: true })).count
+  const { data: nextBefore } = await c.from('counters').select('next_value').eq('name', 'bill').single()
+  for (const [args, code] of [
+    [{ p_payment: { method: 'cash', amount: 99999 } }, 'bad_amount'],
+    [{ p_payment: { method: 'cash', amount: 0 } }, 'bad_amount'],
+    [{ p_payment: { method: 'bitcoin', amount: 100 } }, 'bad_method'],
+    [{ p_discount: 20000 }, 'discount_too_big'],
+    [{ p_lines: [] }, 'no_lines'],
+  ]) {
+    const { error } = await counterBill(c, args)
+    assert(error?.message.includes(code), `expected ${code}, got ${error?.message}`)
+  }
+  const after = (await c.from('bills').select('id', { count: 'exact', head: true })).count
+  const { data: nextAfter } = await c.from('counters').select('next_value').eq('name', 'bill').single()
+  assert(before === after, 'no bills should be left behind')
+  assert(nextBefore.next_value === nextAfter.next_value, 'bill numbers must not be used up by failed saves')
+})
+
+await test('Counter bill: part payment leaves the right balance', async () => {
+  const c = await signedIn(MEMBER)
+  const { data } = await counterBill(c, { p_customer: { name: 'Part' }, p_payment: { method: 'upi', amount: 5000 } })
+  const { data: t } = await c.from('bill_totals').select('*').eq('bill_id', data.id).single()
+  assert(t.paid === 5000 && t.balance === 10000 && t.status === 'part_paid', JSON.stringify(t))
 })
 
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')

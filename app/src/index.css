@@ -37,3 +37,19 @@ body {
 @utility label {
   @apply mb-1 block text-sm font-medium text-slate-700;
 }
+
+/* Printing (PRD §7): only the document prints; works on A4 and A5. */
+@page {
+  margin: 12mm;
+}
+@media print {
+  html, body {
+    background: white !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .bill-doc {
+    font-size: 11pt;
+  }
+}

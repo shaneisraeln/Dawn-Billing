@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/I18nProvider'
 import { supabase } from '../../lib/supabase'
 import type { StudioSettings as Settings } from '../../lib/types'
 import { isValidUpiId, upiLink } from '../../lib/upi'
+import { DEFAULT_TEMPLATES } from '../../lib/whatsapp'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
 
@@ -148,6 +149,22 @@ export function StudioSettings() {
           <Field label={t('termsTa')}>{(id) => <textarea id={id} rows={5} className="input py-2" value={s.quotation_terms_ta} onChange={(e) => set('quotation_terms_ta', e.target.value)} />}</Field>
           <Field label={t('footerEn')}>{(id) => <input id={id} className="input" value={s.footer_note_en} onChange={(e) => set('footer_note_en', e.target.value)} />}</Field>
           <Field label={t('footerTa')}>{(id) => <input id={id} className="input" value={s.footer_note_ta} onChange={(e) => set('footer_note_ta', e.target.value)} />}</Field>
+        </div>
+      </section>
+
+      <section className="card space-y-4 p-5">
+        <h2 className="font-semibold">{t('whatsappMessages')}</h2>
+        <p className="text-sm text-slate-600">{t('whatsappHelp')}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(['en', 'ta'] as const).map((l) => (
+            <Field key={l} label={l === 'en' ? t('whatsappBillEn') : t('whatsappBillTa')} optional>
+              {(id) => (
+                <textarea id={id} rows={5} className="input py-2" placeholder={DEFAULT_TEMPLATES[l]}
+                  value={s.whatsapp_templates?.[`bill_${l}`] ?? ''}
+                  onChange={(e) => set('whatsapp_templates', { ...s.whatsapp_templates, [`bill_${l}`]: e.target.value })} />
+              )}
+            </Field>
+          ))}
         </div>
       </section>
 

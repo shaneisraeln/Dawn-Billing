@@ -9,7 +9,7 @@
 | Product | Dawn Billing (working name, after the project folder) |
 | For | The family photography studio, used by the owner's parents |
 | Status | Planning, nothing built yet |
-| Version of this doc | 1.2 (2026-12-19): customizable catalogue and discounts (M1) |
+| Version of this doc | 1.3 (2026-12-19): counter bill (M2) |
 | Reference product | [PRO BILLING](https://bill.proproduct.in/), a SaaS for photo studios we studied for ideas. We are **not** copying its look, branding or code. |
 
 ---
@@ -291,6 +291,9 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | 2026-12-19 | Stack: React + TS + Vite PWA, Supabase, Cloudflare Pages | Free, one codebase for both devices, online sync |
 | 2026-12-19 | All option lists are editable tables (categories, event types, payment methods, discount presets); line-level and document-level discounts both supported | Owner: "if in the future we need to add discounts or add more options we should be able to do so" |
 | 2026-12-19 | Sample studio data lives in `supabase/seed.sql` (local only) until real details arrive | Lets M1–M6 be built and tested now |
+| 2026-12-19 | Counter bills: Pay later requires a customer name or phone; part payment allowed at the counter; UPI is recorded only after the parent taps "Payment received" | So every unpaid rupee has someone to collect from, and UPI is never marked paid before the money arrives |
+| 2026-12-19 | Customers are matched by phone (stored as 10 digits); a name-only customer is always new | Phone is the reliable identity; names repeat |
+| 2026-12-19 | Bills are printed in the bill's own language (chosen per bill, default from Settings), independent of the screen language | A parent may work in Tamil but give an English bill, or the reverse |
 | 2026-12-19 | Hosting moved from Vercel to Cloudflare Pages | Vercel's free Hobby plan is for non-commercial use; a studio billing app is business use |
 | 2026-12-19 | Focus v1 on missed payments and slow quotations | The two stated pain points |
 | 2026-12-19 | WhatsApp via tap-to-open links, not automated sending | Free, no WhatsApp Business API needed |
@@ -301,14 +304,14 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 
 | # | Question | Needed by |
 |---|---|---|
-| Q1 | What printer does the shop have: A4/A5 or a thermal receipt printer (58 mm / 80 mm)? | M2 |
+| Q1 | What printer does the shop have: A4/A5 or a thermal receipt printer (58 mm / 80 mm)? A4/A5 layout is built; a receipt layout would be added if needed | M7 |
 | Q2 | Studio name, address, phone, UPI ID, logo (sample data used for now; enter real ones in Settings) | M7 |
 | Q3 | List of counter items with prices (sample list used for now) | M7 |
 | Q4 | 2–3 wedding packages with contents and prices (sample Silver/Gold/Platinum used for now) | M7 |
-| Q5 | Is the studio GST-registered? If yes, bills need GSTIN and tax lines | M2 |
-| Q6 | Default language for printed bills: Tamil or English? | M2 |
+| Q5 | Is the studio GST-registered? If yes, bills need GSTIN and tax lines (assumed **no** for now) | M7 |
+| Q6 | Default language for printed bills: Tamil or English? (setting exists in Settings → Studio; sample default English) | M7 |
 | Q7 | Usual quotation terms (advance %, delivery time, cancellation) | M3 |
-| Q8 | Bill/quotation number format: B-0001 / Q-0001 OK, or per year (2027-001)? | M2 |
+| Q8 | Bill/quotation number format: B-0001 / Q-0001 OK, or per year (2027-001)? (B-0001 built) | M7 |
 | Q9 | Final product name (keep "Dawn Billing"?) | M7 |
 | Q10 | Backups: check what Supabase's free tier keeps; if not enough, add a "Download backup" button in Settings and/or a scheduled database dump | M7 |
 
@@ -319,7 +322,8 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | PRD | Done | v1.0 written 2026-12-19; v1.1 adds authentication and design direction |
 | M0 | **Done** (2026-12-19) | React + Vite + Tailwind PWA in `/app`; full v1 schema in `/supabase/migrations`; sign-in, forgot/reset password, sign out, sign out of all devices, not-a-member screen, re-sign-in overlay that keeps unsaved work; Tamil/English toggle; sidebar (computer) and bottom bar (phone) layout. `npm run test:auth` runs 10 database-level auth tests, all passing; sign-in flows checked by hand in the browser. Not yet checked by hand: the re-sign-in overlay after a real session expiry, and the reset-password email link. |
 | M1 | **Done** (2026-12-19) | Settings with tabs: Studio (details, logo upload/remove, UPI ID with test QR, language, quotation terms and footers), Items (searchable table, categories, add/edit/hide/delete), Packages (list with reorder; editor with lines, lines total, package price/discount), Options (categories, event types, payment methods, discounts, all add/rename/reorder/hide). Sample data in `supabase/seed.sql`. 15 database tests pass (adds non-member writes, logo storage, `save_package`, line discounts). All screens checked by hand in the browser, desktop and phone, English and Tamil. |
-| M2–M8 | Not started | |
+| M2 | **Done** (2026-12-19) | New Bill screen: quick-tap grid grouped by category, category chips, search, "Other item", +/− quantities, bill language (EN/TA), optional customer (name or phone; returning phone recognised), discount presets, big total. Pay by any active payment method (UPI opens a QR for the exact amount and waits for "Payment received"), part payment, or Pay later (needs a name or phone). Saved atomically by `create_counter_bill()`. Bill page with Print, Send on WhatsApp (editable EN/TA templates in Settings → Studio) and Copy link; bills list with search and status filter; customer share page renders the bill. Printed layout checked as a PDF (A4). Fastest bill measured at 2 taps / under 1 second to save. 21 database tests pass. Not yet built: adding a payment to an existing bill (M4), cancelling a bill (M4), thermal receipt layout (Q1). |
+| M3–M8 | Not started | |
 
 ### How to run locally
 1. Start Docker, then from the project root: `npx supabase start` (applies migrations).

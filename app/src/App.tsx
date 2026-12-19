@@ -3,6 +3,9 @@ import { ForgotPasswordPage, RequireAuth, ResetPasswordPage, SignInPage } from '
 import { AuthProvider } from './auth/AuthProvider'
 import { AppLayout } from './components/AppLayout'
 import { I18nProvider } from './i18n/I18nProvider'
+import { BillDetail } from './pages/bills/BillDetail'
+import { BillsList } from './pages/bills/BillsList'
+import { NewCounterBill } from './pages/bills/NewCounterBill'
 import { Dashboard } from './pages/Dashboard'
 import { Placeholder } from './pages/Placeholder'
 import { AccountSettings } from './pages/settings/AccountSettings'
@@ -28,7 +31,9 @@ export default function App() {
             {/* Everything else requires a studio member */}
             <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
               <Route index element={<Dashboard />} />
-              <Route path="bills/*" element={<Placeholder title="navBills" />} />
+              <Route path="bills" element={<BillsList />} />
+              <Route path="bills/new" element={<NewCounterBill />} />
+              <Route path="bills/:id" element={<BillDetail />} />
               <Route path="quotations/*" element={<Placeholder title="navQuotations" />} />
               <Route path="dues" element={<Placeholder title="navDues" />} />
               <Route path="events" element={<Placeholder title="navEvents" />} />
