@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { PaymentForm, type PaymentInput } from '../../components/PaymentForm'
+import { paymentError } from '../../lib/paymentErrors'
 import { PrintedDocument } from '../../components/PrintedDocument'
 import { Badge, Notice } from '../../components/ui'
 import { useI18n } from '../../i18n/I18nProvider'
@@ -19,9 +21,14 @@ export function QuotationDetail() {
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [billId, setBillId] = useState<string | null>(null)
+  const [bookingNo, setBookingNo] = useState<string | null>(null)
+  const [agreeing, setAgreeing] = useState(false)
+  const [agreeError, setAgreeError] = useState<string | null>(null)
+  const navigate = useNavigate()
 
   const load = useCallback(async () => {
-    const { data: q, error: e1 } = await supabase.from('quotations').select('share_token, status').eq('id', id).single()
+    const { data: q, error: e1 } = await supabase.from('quotations').select('share_token, status, bill_id, booking:bills!quotations_bill_id_fkey(number)').eq('id', id).single()
     if (e1 || !q) return setError(t('errorGeneric', { message: e1?.message ?? 'not found' }))
     const [{ data: d }, { data: s }] = await Promise.all([
       supabase.rpc('get_shared_document', { token: q.share_token }),
@@ -29,6 +36,8 @@ export function QuotationDetail() {
     ])
     setToken(q.share_token)
     setRawStatus(q.status)
+    setBillId(q.bill_id)
+    setBookingNo((q.booking as unknown as { number: string } | null)?.number ?? null)
     setDoc(d as SharedQuotation)
     setTemplates((s?.whatsapp_templates ?? {}) as WhatsappTemplates)
   }, [id, t])
@@ -53,6 +62,18 @@ export function QuotationDetail() {
     lang: doc.language, templates, customer: doc.customer?.name ?? '', studio: doc.studio.name, number: doc.number,
     total: doc.totals.total, validUntil: doc.valid_until ? formatDate(doc.valid_until, doc.language) : null, link,
   })
+
+  async function agree(p: PaymentInput) {
+    setBusy(true)
+    setAgreeError(null)
+    const { data, error: err } = await supabase.rpc('accept_quotation', {
+      p_id: id,
+      p_advance: p.amount > 0 ? { amount: p.amount, method: p.method, date: p.date, note: p.note } : null,
+    })
+    setBusy(false)
+    if (err) return setAgreeError(paymentError(err.message, t))
+    navigate(`/bills/${(data as { id: string }).id}`, { state: { bookingCreated: true } })
+  }
 
   async function copy() {
     await navigator.clipboard.writeText(link)
@@ -88,8 +109,22 @@ export function QuotationDetail() {
             onClick={() => window.confirm(t('confirmDecline')) && setStatus('declined')}>{t('markDeclined')}</button>
         )}
         {rawStatus === 'declined' && <button className="btn-secondary" disabled={busy} onClick={() => setStatus('sent')}>{t('reopen')}</button>}
-        {!locked && <button className="btn-secondary" disabled title={t('customerAgreedSoon')}>{t('customerAgreedSoon')}</button>}
+        {!locked && <button className="btn border border-green-600 bg-green-600 text-white hover:bg-green-700" disabled={busy} onClick={() => setAgreeing(true)}>{t('customerAgreed')}</button>}
       </div>
+
+      {rawStatus === 'accepted' && billId && (
+        <div className="no-print">
+          <Notice kind="success">
+            {t('bookingBill')}: <Link to={`/bills/${billId}`} className="font-semibold underline">{bookingNo ?? t('bookingBill')}</Link>
+          </Notice>
+        </div>
+      )}
+
+      {agreeing && (
+        <PaymentForm title={t('customerAgreedTitle')} intro={t('customerAgreedHelp')} allowZero
+          maxAmount={doc.totals.total} defaultAmount={0} submitLabel={t('createBooking')}
+          busy={busy} error={agreeError} onSubmit={agree} onClose={() => { setAgreeing(false); setAgreeError(null) }} />
+      )}
 
       <div className="card p-5 sm:p-8 print:border-0 print:p-0 print:shadow-none">
         <PrintedDocument doc={doc} />

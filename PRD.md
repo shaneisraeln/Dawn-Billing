@@ -9,7 +9,7 @@
 | Product | Dawn Billing (working name, after the project folder) |
 | For | The family photography studio, used by the owner's parents |
 | Status | Planning, nothing built yet |
-| Version of this doc | 1.4 (2026-12-19): wedding quotations (M3) |
+| Version of this doc | 1.5 (2026-12-19): bookings and payments (M4) |
 | Reference product | [PRO BILLING](https://bill.proproduct.in/), a SaaS for photo studios we studied for ideas. We are **not** copying its look, branding or code. |
 
 ---
@@ -179,10 +179,10 @@ All money is stored as **integer paise** (₹1 = 100). All dates/times in **Asia
 | `packages` | name_en, name_ta, description_en/ta, price, sort_order, active. Price may be below the lines total (a built-in package discount). Saved with its lines in one transaction via `save_package()` |
 | `package_lines` | package_id, description_en/ta, qty, rate, sort_order |
 | `quotations` | number (Q-0001), customer_id, date, valid_until, status (`draft`/`sent`/`accepted`/`declined`/`expired`), discount, language, terms, notes, share_token, bill_id (set when accepted) |
-| `bills` | number (B-0001), kind (`counter`/`booking`), customer_id (nullable for counter), quotation_id (nullable), date, discount, language, notes, share_token, cancelled (bool) |
+| `bills` | number (B-0001), kind (`counter`/`booking`), customer_id (nullable for counter), quotation_id (nullable), date, discount, discount_label, language, notes, share_token, cancelled (bool), cancelled_at, cancel_reason |
 | `doc_lines` | quotation_id **or** bill_id, item_id, package_id, description, details (multi-line inclusions, printed under the description), qty, rate, discount (per line, paise), sort_order (amount = qty × rate − discount, computed) |
 | `events` | quotation_id and/or bill_id, name, date, start_time, end_time, venue, notes |
-| `payments` | bill_id, date, amount, method (code from `payment_methods`), note, cancelled (bool) |
+| `payments` | bill_id, date, amount, method (code from `payment_methods`), note, cancelled (bool), cancelled_at, cancel_reason. Added only through `add_payment()` / `accept_quotation()` / `create_counter_bill()`, which never allow more than the balance or a future date |
 | `payment_methods` | code (stable, stored on payments), name_en, name_ta, shows_upi_qr, sort_order, active. Seeded: cash, upi, bank. Hidden, never deleted |
 | `event_types` | name_en, name_ta, sort_order, active. Quick buttons when adding events. Seeded: Engagement, Wedding, Reception, Pre-wedding shoot, Baby shower, Birthday |
 | `discount_presets` | name_en, name_ta, kind (`percent` in basis points / `amount` in paise), value, applies_to (`any`/`counter`/`wedding`), sort_order, active. When used, the resulting amount and its label (`discount_label`) are copied onto the bill or quotation, so editing a preset never changes old documents |
@@ -297,6 +297,8 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | 2026-12-19 | A package goes on a quotation as one line (package price) with its inclusions listed under it, not as separate priced lines | Matches how studios quote; keeps the customer's view simple and the package price intact |
 | 2026-12-19 | Quotations carry no UPI QR; payment QR appears on the booking bill after the customer agrees | No money should be taken against an unconfirmed quotation |
 | 2026-12-19 | Sending a quotation on WhatsApp marks a draft as Sent; Declined locks it (Reopen to undo); Expired is computed from the valid-until date, never stored | Status stays true without extra taps |
+| 2026-12-19 | Payments can never exceed the balance or be dated in the future; mistakes are fixed by cancelling the payment (kept in history), not editing or deleting it | Money records stay trustworthy and auditable |
+| 2026-12-19 | A bill can be cancelled only after its payments are cancelled; cancelling a booking reopens its quotation (status Sent) | No money is silently lost; an accidental "Customer agreed" can be undone |
 | 2026-12-19 | Hosting moved from Vercel to Cloudflare Pages | Vercel's free Hobby plan is for non-commercial use; a studio billing app is business use |
 | 2026-12-19 | Focus v1 on missed payments and slow quotations | The two stated pain points |
 | 2026-12-19 | WhatsApp via tap-to-open links, not automated sending | Free, no WhatsApp Business API needed |
@@ -327,7 +329,8 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | M1 | **Done** (2026-12-19) | Settings with tabs: Studio (details, logo upload/remove, UPI ID with test QR, language, quotation terms and footers), Items (searchable table, categories, add/edit/hide/delete), Packages (list with reorder; editor with lines, lines total, package price/discount), Options (categories, event types, payment methods, discounts, all add/rename/reorder/hide). Sample data in `supabase/seed.sql`. 15 database tests pass (adds non-member writes, logo storage, `save_package`, line discounts). All screens checked by hand in the browser, desktop and phone, English and Tamil. |
 | M2 | **Done** (2026-12-19) | New Bill screen: quick-tap grid grouped by category, category chips, search, "Other item", +/− quantities, bill language (EN/TA), optional customer (name or phone; returning phone recognised), discount presets, big total. Pay by any active payment method (UPI opens a QR for the exact amount and waits for "Payment received"), part payment, or Pay later (needs a name or phone). Saved atomically by `create_counter_bill()`. Bill page with Print, Send on WhatsApp (editable EN/TA templates in Settings → Studio) and Copy link; bills list with search and status filter; customer share page renders the bill. Printed layout checked as a PDF (A4). Fastest bill measured at 2 taps / under 1 second to save. 21 database tests pass. Not yet built: adding a payment to an existing bill (M4), cancelling a bill (M4), thermal receipt layout (Q1). |
 | M3 | **Done** (2026-12-19) | Quotation editor: phone + name (returning customer recognised), events via quick buttons from Event types (date, optional time and venue), packages as one line with inclusions, extra items, custom lines, reorder, discount preset or special amount, valid-until (default from Settings), terms (follow Settings and language unless edited), internal notes. Switching language re-translates untouched catalogue lines, events, terms and discount names. Saved atomically by `save_quotation()`. Quotation page: Send on WhatsApp (marks Sent; editable EN/TA template), Print, Copy link, Edit, Mark as sent, Customer declined (locks), Reopen. Quotations list with search, status filter and first event. Printed layout extended for quotations (events, inclusions, validity, terms, status stamps) and made phone-friendly for customer links. Checked: 3-event Gold-package quotation built and saved in about 20 s of driving; Tamil quotation printed to PDF on one A4 page. 26 database tests pass. "Customer agreed" is a disabled placeholder until M4. |
-| M4–M8 | Not started | |
+| M4 | **Done** (2026-12-19) | "Customer agreed" on a quotation opens a payment form (advance can be ₹0; UPI shows a QR) and creates a booking bill with the same lines, inclusions, events, discount and total via `accept_quotation()`; the quotation is locked as Accepted and links to its booking. Bill page: payments list (cancelled ones stay, crossed out, with reason), Add payment (defaults to the balance; amount, method, date, note; UPI QR), "Send receipt on WhatsApp" after a payment, Cancel payment, Cancel bill (only once payments are cancelled; cancelling a booking reopens its quotation). Counter bills left unpaid or part-paid in M2 can now be settled the same way. Checked in the browser: Q-0003 → B-0019 with ₹50,000 UPI advance, ₹30,000 cash added then cancelled, ₹65,000 paid → Paid; Cancel bill blocked while payments exist. 31 database tests pass. |
+| M5–M8 | Not started | |
 
 ### How to run locally
 1. Start Docker, then from the project root: `npx supabase start` (applies migrations).

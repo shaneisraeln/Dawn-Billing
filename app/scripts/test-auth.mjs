@@ -334,5 +334,78 @@ await test('Quotation: declined is locked; expired shows as expired', async () =
   assert(row.status === 'expired', `expected expired, got ${row.status}`)
 })
 
+// ---- M4: bookings and payments ---------------------------------------------
+await test('Non-member cannot accept quotations or touch payments', async () => {
+  const c = await signedIn(OUTSIDER)
+  const z = '00000000-0000-0000-0000-000000000000'
+  assert((await c.rpc('accept_quotation', { p_id: z, p_advance: null })).error, 'accept')
+  assert((await c.rpc('add_payment', { p_bill: z, p_amount: 100, p_method: 'cash' })).error, 'add_payment')
+  assert((await c.rpc('cancel_payment', { p_payment: z })).error, 'cancel_payment')
+  assert((await c.rpc('cancel_bill', { p_bill: z })).error, 'cancel_bill')
+})
+
+await test('Customer agreed: booking copies lines, events, discount; advance recorded; quotation locked', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: q } = await saveQ(c, { p_discount: 1000000, p_discount_label: 'Early' })
+  const { data: b, error } = await c.rpc('accept_quotation', { p_id: q.id, p_advance: { amount: 3000000, method: 'upi', date: '2026-01-05' } })
+  assert(!error && /^B-\d{4}$/.test(b.number), `accept: ${error?.message}`)
+  const { data: t } = await c.from('bill_totals').select('*').eq('bill_id', b.id).single()
+  assert(t.total === 10000000 && t.paid === 3000000 && t.balance === 7000000 && t.status === 'part_paid', JSON.stringify(t))
+  const { data: bill } = await c.from('bills').select('kind, quotation_id, discount_label, events(count), doc_lines(details)').eq('id', b.id).single()
+  assert(bill.kind === 'booking' && bill.quotation_id === q.id && bill.discount_label === 'Early', JSON.stringify(bill))
+  assert(bill.events[0].count === 2 && bill.doc_lines[0].details === '• Photo\n• Video', 'events and line details copied')
+  const { data: qrow } = await c.from('quotations').select('status, bill_id').eq('id', q.id).single()
+  assert(qrow.status === 'accepted' && qrow.bill_id === b.id, JSON.stringify(qrow))
+  assert((await c.rpc('accept_quotation', { p_id: q.id, p_advance: null })).error?.message.includes('locked'), 'cannot accept twice')
+  assert((await saveQ(c, { p_id: q.id })).error?.message.includes('locked'), 'accepted quotation cannot be edited')
+})
+
+await test('Customer agreed: advance larger than the total is refused and nothing is created', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: q } = await saveQ(c, {})
+  const { data: before } = await c.from('counters').select('next_value').eq('name', 'bill').single()
+  const { error } = await c.rpc('accept_quotation', { p_id: q.id, p_advance: { amount: 99999999, method: 'cash' } })
+  assert(error?.message.includes('bad_amount'), `expected bad_amount, got ${error?.message}`)
+  const { data: qrow } = await c.from('quotations').select('status').eq('id', q.id).single()
+  const { data: after } = await c.from('counters').select('next_value').eq('name', 'bill').single()
+  assert(qrow.status === 'draft' && before.next_value === after.next_value, 'quotation untouched, no bill number used')
+})
+
+await test('Payments: add up to the balance, never more; cancelled payments stop counting', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: q } = await saveQ(c, {})
+  const { data: b } = await c.rpc('accept_quotation', { p_id: q.id, p_advance: null })
+  const total = 11000000
+  const { data: p1, error: e1 } = await c.rpc('add_payment', { p_bill: b.id, p_amount: 6000000, p_method: 'cash', p_date: null, p_note: 'first' })
+  assert(!e1, `add: ${e1?.message}`)
+  assert((await c.rpc('add_payment', { p_bill: b.id, p_amount: 6000000, p_method: 'cash' })).error?.message.includes('bad_amount'), 'overpay refused')
+  assert((await c.rpc('add_payment', { p_bill: b.id, p_amount: 100, p_method: 'cash', p_date: '2099-01-01' })).error?.message.includes('future_date'), 'future date refused')
+  assert(!(await c.rpc('cancel_payment', { p_payment: p1, p_reason: 'typo' })).error, 'cancel payment')
+  const { data: t } = await c.from('bill_totals').select('paid, balance').eq('bill_id', b.id).single()
+  assert(t.paid === 0 && t.balance === total, JSON.stringify(t))
+  const { data: kept } = await c.from('payments').select('cancelled, cancel_reason').eq('id', p1).single()
+  assert(kept.cancelled && kept.cancel_reason === 'typo', 'cancelled payment kept in history')
+  assert(!(await c.rpc('add_payment', { p_bill: b.id, p_amount: total, p_method: 'bank' })).error, 'pay in full')
+  const { data: t2 } = await c.from('bill_totals').select('status').eq('bill_id', b.id).single()
+  assert(t2.status === 'paid', 'now paid')
+})
+
+await test('Cancel bill: blocked while payments exist; undoing a booking reopens its quotation', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: q } = await saveQ(c, {})
+  const { data: b } = await c.rpc('accept_quotation', { p_id: q.id, p_advance: { amount: 100000, method: 'cash' } })
+  assert((await c.rpc('cancel_bill', { p_bill: b.id })).error?.message.includes('has_payments'), 'blocked with payments')
+  const { data: pay } = await c.from('payments').select('id').eq('bill_id', b.id).single()
+  await c.rpc('cancel_payment', { p_payment: pay.id })
+  assert(!(await c.rpc('cancel_bill', { p_bill: b.id, p_reason: 'Wrong customer' })).error, 'cancel bill')
+  const { data: row } = await c.from('bill_list').select('status').eq('id', b.id).single()
+  const { data: qrow } = await c.from('quotations').select('status, bill_id').eq('id', q.id).single()
+  assert(row.status === 'cancelled' && qrow.status === 'sent' && qrow.bill_id === null, `${row.status} ${JSON.stringify(qrow)}`)
+  assert((await c.rpc('add_payment', { p_bill: b.id, p_amount: 100, p_method: 'cash' })).error?.message.includes('bill_cancelled'), 'no payments on cancelled bills')
+  const { data: shared } = await client().rpc('get_shared_document', { token: (await c.from('bills').select('share_token').eq('id', b.id).single()).data.share_token })
+  assert(shared.cancelled === true && shared.payments.length === 0, 'share link shows cancelled, without cancelled payments')
+  assert(!(await c.rpc('accept_quotation', { p_id: q.id, p_advance: null })).error, 'reopened quotation can be accepted again')
+})
+
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')
 process.exit(failed ? 1 : 0)
