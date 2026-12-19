@@ -12,7 +12,7 @@ const BALANCE_LINE: Record<Lang, string> = {
   ta: '\nசெலுத்த வேண்டிய நிலுவை: {balance}',
 }
 
-export type WhatsappTemplates = Partial<Record<'bill_en' | 'bill_ta', string>>
+export type WhatsappTemplates = Partial<Record<'bill_en' | 'bill_ta' | 'quotation_en' | 'quotation_ta', string>>
 
 export function billMessage(opts: {
   lang: Lang
@@ -42,4 +42,37 @@ export function whatsappUrl(phone: string | null | undefined, text: string) {
   return `${base}?text=${encodeURIComponent(text)}`
 }
 
+const DEFAULT_QUOTATION: Record<Lang, string> = {
+  en: 'Dear {customer},\nThank you for considering {studio}!\nYour quotation {number}: {total}{valid_line}\nView it here: {link}',
+  ta: 'அன்புள்ள {customer},\n{studio}-ஐப் பரிசீலித்தமைக்கு நன்றி!\nஉங்கள் மதிப்பீடு {number}: {total}{valid_line}\nஇங்கே பார்க்கவும்: {link}',
+}
+
+const VALID_LINE: Record<Lang, string> = {
+  en: '\nValid until {date}',
+  ta: '\n{date} வரை செல்லுபடியாகும்',
+}
+
+export function quotationMessage(opts: {
+  lang: Lang
+  templates?: WhatsappTemplates
+  customer: string
+  studio: string
+  number: string
+  total: number
+  validUntil: string | null // already formatted
+  link: string
+}) {
+  const custom = opts.templates?.[`quotation_${opts.lang}`]?.trim()
+  const template = custom || DEFAULT_QUOTATION[opts.lang]
+  const validLine = opts.validUntil ? VALID_LINE[opts.lang].replace('{date}', opts.validUntil) : ''
+  return template
+    .replaceAll('{customer}', opts.customer)
+    .replaceAll('{studio}', opts.studio)
+    .replaceAll('{number}', opts.number)
+    .replaceAll('{total}', formatRupees(opts.total))
+    .replaceAll('{valid_line}', validLine)
+    .replaceAll('{link}', opts.link)
+}
+
 export const DEFAULT_TEMPLATES = DEFAULT_BILL
+export const DEFAULT_QUOTATION_TEMPLATES = DEFAULT_QUOTATION

@@ -39,7 +39,7 @@ async function test(name, fn) {
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
 
 const TABLES = ['studio_settings', 'studio_members', 'customers', 'items', 'packages', 'package_lines', 'quotations', 'bills', 'doc_lines', 'events', 'payments', 'reminders', 'counters', 'bill_totals', 'quotation_totals',
-  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list']
+  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list', 'quotation_list']
 
 await test('Public sign-up is disabled', async () => {
   const { data, error } = await client().auth.signUp({ email: `stranger${Date.now()}@local.test`, password: 'abcdef123456' })
@@ -273,6 +273,65 @@ await test('Counter bill: part payment leaves the right balance', async () => {
   const { data } = await counterBill(c, { p_customer: { name: 'Part' }, p_payment: { method: 'upi', amount: 5000 } })
   const { data: t } = await c.from('bill_totals').select('*').eq('bill_id', data.id).single()
   assert(t.paid === 5000 && t.balance === 10000 && t.status === 'part_paid', JSON.stringify(t))
+})
+
+// ---- M3: quotations --------------------------------------------------------
+const QLINES = [{ package_id: null, item_id: null, description: 'Gold package', details: '• Photo\n• Video', qty: 1, rate: 11000000, discount: 0 }]
+const QEVENTS = [{ name: 'Wedding', date: '2027-02-14', start_time: '09:00', end_time: '', venue: 'Hall' }, { name: 'Reception', date: '2027-02-14' }]
+const saveQ = (c, args) => c.rpc('save_quotation', {
+  p_id: null, p_customer: { name: 'Q Test', phone: '9111122222' }, p_events: QEVENTS, p_lines: QLINES,
+  p_discount: 0, p_discount_label: null, p_language: 'en', p_valid_until: '2099-01-01', p_terms: 'Terms', p_notes: 'secret note', ...args,
+})
+
+await test('Non-member cannot save quotations or change their status', async () => {
+  const c = await signedIn(OUTSIDER)
+  assert((await saveQ(c, {})).error, 'outsider save_quotation should fail')
+  assert((await c.rpc('set_quotation_status', { p_id: '00000000-0000-0000-0000-000000000000', p_status: 'sent' })).error, 'outsider status should fail')
+})
+
+await test('Quotation: saves customer, events, lines; share link hides internal notes', async () => {
+  const c = await signedIn(MEMBER)
+  const { data, error } = await saveQ(c, {})
+  assert(!error && /^Q-\d{4}$/.test(data.number), `save: ${error?.message}`)
+  const { data: shared } = await client().rpc('get_shared_document', { token: data.share_token })
+  assert(shared.type === 'quotation' && shared.events.length === 2 && shared.lines[0].details === '• Photo\n• Video', JSON.stringify(shared).slice(0, 200))
+  assert(shared.totals.total === 11000000 && shared.status === 'draft', 'totals and status')
+  assert(!JSON.stringify(shared).includes('secret note'), 'internal notes must not be shared')
+})
+
+await test('Quotation: editing replaces lines and events; number stays', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: first } = await saveQ(c, {})
+  const { data: again, error } = await saveQ(c, { p_id: first.id, p_events: [QEVENTS[0]], p_lines: [{ ...QLINES[0], rate: 9000000 }], p_discount: 500000 })
+  assert(!error && again.number === first.number, `edit: ${error?.message}`)
+  const { data: row } = await c.from('quotation_list').select('total, event_count').eq('id', first.id).single()
+  assert(row.total === 8500000 && row.event_count === 1, JSON.stringify(row))
+})
+
+await test('Quotation: validation (name, phone, event date, lines, discount)', async () => {
+  const c = await signedIn(MEMBER)
+  for (const [args, code] of [
+    [{ p_customer: { name: '', phone: '9111122222' } }, 'name_required'],
+    [{ p_customer: { name: 'X', phone: '' } }, 'bad_phone'],
+    [{ p_events: [{ name: 'Wedding', date: '' }] }, 'bad_event'],
+    [{ p_lines: [] }, 'no_lines'],
+    [{ p_discount: 99999999 }, 'discount_too_big'],
+  ]) {
+    const { error } = await saveQ(c, args)
+    assert(error?.message.includes(code), `expected ${code}, got ${error?.message}`)
+  }
+})
+
+await test('Quotation: declined is locked; expired shows as expired', async () => {
+  const c = await signedIn(MEMBER)
+  const { data } = await saveQ(c, {})
+  assert(!(await c.rpc('set_quotation_status', { p_id: data.id, p_status: 'declined' })).error, 'decline')
+  const { error } = await saveQ(c, { p_id: data.id })
+  assert(error?.message.includes('locked'), 'declined quotation must not be edited')
+  assert((await c.rpc('set_quotation_status', { p_id: data.id, p_status: 'accepted' })).error, 'accepting is not allowed through set_quotation_status')
+  const { data: old } = await saveQ(c, { p_valid_until: '2020-01-01' })
+  const { data: row } = await c.from('quotation_list').select('status').eq('id', old.id).single()
+  assert(row.status === 'expired', `expected expired, got ${row.status}`)
 })
 
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')

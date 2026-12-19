@@ -23,6 +23,16 @@ const en = {
   anyUpiApp: 'Any UPI app',
   payments: 'Payments received',
   phone: 'Ph',
+  preparedFor: 'Prepared for',
+  validUntil: 'Valid until',
+  events: 'Events',
+  event: 'Event',
+  time: 'Time',
+  venue: 'Venue',
+  terms: 'Terms',
+  expiredStamp: 'EXPIRED',
+  declinedStamp: 'DECLINED',
+  acceptedStamp: 'ACCEPTED',
 }
 
 export type DocKey = keyof typeof en
@@ -48,6 +58,16 @@ const ta: Record<DocKey, string> = {
   anyUpiApp: 'எந்த UPI ஆப்பும்',
   payments: 'பெற்ற தொகைகள்',
   phone: 'போன்',
+  preparedFor: 'வாடிக்கையாளர்',
+  validUntil: 'செல்லுபடி தேதி',
+  events: 'நிகழ்ச்சிகள்',
+  event: 'நிகழ்ச்சி',
+  time: 'நேரம்',
+  venue: 'இடம்',
+  terms: 'நிபந்தனைகள்',
+  expiredStamp: 'காலாவதியானது',
+  declinedStamp: 'நிராகரிக்கப்பட்டது',
+  acceptedStamp: 'ஏற்கப்பட்டது',
 }
 
 export function docT(lang: Lang, key: DocKey, vars?: Record<string, string>) {

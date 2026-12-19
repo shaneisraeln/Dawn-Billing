@@ -15,7 +15,7 @@ export type StudioSettings = {
   footer_note_en: string
   footer_note_ta: string
   quotation_valid_days: number
-  whatsapp_templates: Partial<Record<'bill_en' | 'bill_ta', string>>
+  whatsapp_templates: Partial<Record<'bill_en' | 'bill_ta' | 'quotation_en' | 'quotation_ta', string>>
 }
 
 export type Named = { name_en: string; name_ta: string; sort_order: number; active: boolean }

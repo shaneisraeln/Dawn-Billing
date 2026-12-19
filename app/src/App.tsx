@@ -7,6 +7,9 @@ import { BillDetail } from './pages/bills/BillDetail'
 import { BillsList } from './pages/bills/BillsList'
 import { NewCounterBill } from './pages/bills/NewCounterBill'
 import { Dashboard } from './pages/Dashboard'
+import { QuotationDetail } from './pages/quotations/QuotationDetail'
+import { QuotationEditor } from './pages/quotations/QuotationEditor'
+import { QuotationsList } from './pages/quotations/QuotationsList'
 import { Placeholder } from './pages/Placeholder'
 import { AccountSettings } from './pages/settings/AccountSettings'
 import { ItemsSettings } from './pages/settings/ItemsSettings'
@@ -34,7 +37,10 @@ export default function App() {
               <Route path="bills" element={<BillsList />} />
               <Route path="bills/new" element={<NewCounterBill />} />
               <Route path="bills/:id" element={<BillDetail />} />
-              <Route path="quotations/*" element={<Placeholder title="navQuotations" />} />
+              <Route path="quotations" element={<QuotationsList />} />
+              <Route path="quotations/new" element={<QuotationEditor key="new" />} />
+              <Route path="quotations/:id" element={<QuotationDetail />} />
+              <Route path="quotations/:id/edit" element={<QuotationEditor />} />
               <Route path="dues" element={<Placeholder title="navDues" />} />
               <Route path="events" element={<Placeholder title="navEvents" />} />
               <Route path="customers/*" element={<Placeholder title="navCustomers" />} />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { BillDocument } from '../../components/BillDocument'
+import { PrintedDocument } from '../../components/PrintedDocument'
 import { Notice } from '../../components/ui'
 import { useI18n } from '../../i18n/I18nProvider'
 import { shareUrl, type SharedBill } from '../../lib/document'
@@ -66,7 +66,7 @@ export function BillDetail() {
       </div>
 
       <div className="card p-5 sm:p-8 print:border-0 print:p-0 print:shadow-none">
-        <BillDocument doc={doc} />
+        <PrintedDocument doc={doc} />
       </div>
     </div>
   )

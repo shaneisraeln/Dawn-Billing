@@ -3,7 +3,7 @@
 import type { StringKey } from '../i18n/strings'
 import type { Lang } from './types'
 
-export type DocLine = { description: string; qty: number; rate: number; discount?: number }
+export type DocLine = { description: string; qty: number; rate: number; discount?: number; details?: string | null }
 export type DocEvent = { name: string; date: string; start_time: string | null; end_time: string | null; venue: string | null }
 export type DocPayment = { date: string; amount: number; method: string; method_en: string; method_ta: string }
 
@@ -68,6 +68,13 @@ export function shareUrl(token: string) {
   return `${window.location.origin}/s/${token}`
 }
 
+/** "14:30:00" -> "2:30 PM" */
+export function formatTime(t: string | null) {
+  if (!t) return ''
+  const [h, m] = t.split(':').map(Number)
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
 export function formatQty(q: number) {
   return Number.isInteger(q) ? String(q) : q.toFixed(2).replace(/0$/, '')
 }
@@ -79,3 +86,13 @@ export const BILL_STATUS: Record<BillStatus, { label: StringKey; tone: 'green' |
   cancelled: { label: 'statusCancelled', tone: 'grey' },
 }
 
+
+export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'declined' | 'expired'
+
+export const QUOTATION_STATUS: Record<QuotationStatus, { label: StringKey; tone: 'green' | 'amber' | 'grey' | 'blue' }> = {
+  draft: { label: 'qStatusDraft', tone: 'grey' },
+  sent: { label: 'qStatusSent', tone: 'blue' },
+  accepted: { label: 'qStatusAccepted', tone: 'green' },
+  declined: { label: 'qStatusDeclined', tone: 'amber' },
+  expired: { label: 'qStatusExpired', tone: 'grey' },
+}
