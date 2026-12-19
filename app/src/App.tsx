@@ -6,13 +6,14 @@ import { I18nProvider } from './i18n/I18nProvider'
 import { BillDetail } from './pages/bills/BillDetail'
 import { BillsList } from './pages/bills/BillsList'
 import { NewCounterBill } from './pages/bills/NewCounterBill'
+import { CustomerDetail } from './pages/customers/CustomerDetail'
+import { CustomersList } from './pages/customers/CustomersList'
 import { Dashboard } from './pages/Dashboard'
 import { Dues } from './pages/Dues'
 import { Events } from './pages/Events'
 import { QuotationDetail } from './pages/quotations/QuotationDetail'
 import { QuotationEditor } from './pages/quotations/QuotationEditor'
 import { QuotationsList } from './pages/quotations/QuotationsList'
-import { Placeholder } from './pages/Placeholder'
 import { AccountSettings } from './pages/settings/AccountSettings'
 import { ItemsSettings } from './pages/settings/ItemsSettings'
 import { OptionsSettings } from './pages/settings/OptionsSettings'
@@ -45,7 +46,8 @@ export default function App() {
               <Route path="quotations/:id/edit" element={<QuotationEditor />} />
               <Route path="dues" element={<Dues />} />
               <Route path="events" element={<Events />} />
-              <Route path="customers/*" element={<Placeholder title="navCustomers" />} />
+              <Route path="customers" element={<CustomersList />} />
+              <Route path="customers/:id" element={<CustomerDetail />} />
               <Route path="settings" element={<SettingsLayout />}>
                 <Route index element={<StudioSettings />} />
                 <Route path="items" element={<ItemsSettings />} />

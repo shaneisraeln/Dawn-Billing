@@ -63,32 +63,34 @@ export function BillsList() {
       {error && <Notice kind="error">{t('errorGeneric', { message: error })}</Notice>}
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-4 py-3 font-medium">{t('billNo')}</th>
-              <th className="px-4 py-3 font-medium">{t('date')}</th>
+              <th className="hidden px-4 py-3 font-medium md:table-cell">{t('date')}</th>
               <th className="px-4 py-3 font-medium">{t('customer')}</th>
-              <th className="px-4 py-3 text-right font-medium">{t('total')}</th>
+              <th className="hidden px-4 py-3 text-right font-medium sm:table-cell">{t('total')}</th>
               <th className="px-4 py-3 text-right font-medium">{t('balance')}</th>
-              <th className="px-4 py-3 font-medium">{t('status')}</th>
+              <th className="hidden px-4 py-3 font-medium sm:table-cell">{t('status')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.slice(0, limit).map((r) => (
               <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/bills/${r.id}`)}>
-                <td className="px-4 py-3">
+                <td className="whitespace-nowrap px-4 py-3">
                   <Link to={`/bills/${r.id}`} className="font-semibold text-brand-700 hover:underline" onClick={(e) => e.stopPropagation()}>{r.number}</Link>
                   <div className="text-xs text-slate-500">{r.kind === 'counter' ? t('kindCounterShort') : t('kindBookingShort')}</div>
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.date, lang)}</td>
+                <td className="hidden whitespace-nowrap px-4 py-3 md:table-cell">{formatDate(r.date, lang)}</td>
                 <td className="px-4 py-3">
                   <div>{r.customer_name ?? <span className="text-slate-400">{t('walkIn')}</span>}</div>
                   {r.customer_phone && <div className="text-xs text-slate-500">{r.customer_phone}</div>}
                 </td>
-                <td className="px-4 py-3 text-right font-medium"><Money paise={r.total} /></td>
-                <td className="px-4 py-3 text-right">{r.balance > 0 && r.status !== 'cancelled' ? <Money paise={r.balance} className="font-medium text-amber-800" /> : '—'}</td>
-                <td className="px-4 py-3"><Badge tone={STATUS[r.status].tone}>{t(STATUS[r.status].label)}</Badge></td>
+                <td className="hidden px-4 py-3 text-right font-medium sm:table-cell"><Money paise={r.total} /></td>
+                <td className="whitespace-nowrap px-4 py-3 text-right">{r.balance > 0 && r.status !== 'cancelled' ? <Money paise={r.balance} className="font-medium text-amber-800" /> : '—'}
+                  <div className="mt-1 sm:hidden"><Badge tone={STATUS[r.status].tone}>{t(STATUS[r.status].label)}</Badge></div>
+                </td>
+                <td className="hidden px-4 py-3 sm:table-cell"><Badge tone={STATUS[r.status].tone}>{t(STATUS[r.status].label)}</Badge></td>
               </tr>
             ))}
             {!loading && rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">{t('noBills')}</td></tr>}

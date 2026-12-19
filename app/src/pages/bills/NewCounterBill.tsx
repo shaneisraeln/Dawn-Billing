@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Field, Modal, Money, MoneyInput, Notice } from '../../components/ui'
 import { UpiQr } from '../../components/UpiQr'
 import type { StringKey } from '../../i18n/strings'
@@ -33,8 +33,10 @@ export function NewCounterBill() {
   const [lines, setLines] = useState<Line[]>([])
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<string>('quick')
-  const [customerInput, setCustomerInput] = useState('')
-  const [extraName, setExtraName] = useState('')
+  // Started from a customer's page: ?name=&phone= fill the customer in.
+  const [params] = useSearchParams()
+  const [customerInput, setCustomerInput] = useState(() => params.get('phone') ?? params.get('name') ?? '')
+  const [extraName, setExtraName] = useState(() => (params.get('phone') ? params.get('name') ?? '' : ''))
   const [knownCustomer, setKnownCustomer] = useState<string | null>(null)
   const [presetId, setPresetId] = useState('')
   const [billLang, setBillLang] = useState<Lang | null>(null)

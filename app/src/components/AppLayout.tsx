@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import type { StringKey } from '../i18n/strings'
 import { useI18n } from '../i18n/I18nProvider'
@@ -33,12 +34,19 @@ const NAV: NavItem[] = [
   { to: '/dues', label: 'navDues', short: 'navDuesShort', icon: 'rupee', mobile: true },
   { to: '/events', label: 'navEvents', short: 'navEventsShort', icon: 'calendar', mobile: false },
   { to: '/customers', label: 'navCustomers', icon: 'users', mobile: false },
-  { to: '/settings', label: 'navSettings', short: 'navMore', icon: 'settings', mobile: true },
+  { to: '/settings', label: 'navSettings', icon: 'settings', mobile: false },
 ]
 
 export function AppLayout() {
   const { t } = useI18n()
   const { member } = useAuth()
+  const location = useLocation()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const more = NAV.filter((n) => !n.mobile)
+  const moreActive = more.some((n) => location.pathname.startsWith(n.to))
+
+  // Close the phone "More" menu after navigating.
+  useEffect(() => { setMoreOpen(false) }, [location.pathname])
 
   return (
     <div className="min-h-dvh md:flex print:block">
@@ -88,7 +96,27 @@ export function AppLayout() {
             <span className="max-w-full truncate px-1">{t(n.short ?? n.label)}</span>
           </NavLink>
         ))}
+        <button type="button" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${moreActive || moreOpen ? 'text-brand-600' : 'text-slate-500'}`}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+          <span>{t('navMore')}</span>
+        </button>
       </nav>
+
+      {/* Phone "More" menu: everything not on the bottom bar */}
+      {moreOpen && (
+        <div className="fixed inset-0 z-10 bg-slate-900/30 md:hidden print:hidden" onClick={() => setMoreOpen(false)}>
+          <nav className="absolute inset-x-3 bottom-[4.5rem] rounded-xl border border-slate-200 bg-white p-2 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            {more.map((n) => (
+              <NavLink key={n.to} to={n.to}
+                className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-md px-3 text-base font-medium ${isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-800 hover:bg-slate-50'}`}>
+                <Icon name={n.icon} />
+                {t(n.label)}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      )}
     </div>
   )
 }

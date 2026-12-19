@@ -9,7 +9,7 @@
 | Product | Dawn Billing (working name, after the project folder) |
 | For | The family photography studio, used by the owner's parents |
 | Status | Planning, nothing built yet |
-| Version of this doc | 1.7 (2026-12-19): Home and Upcoming events (M6) |
+| Version of this doc | 1.8 (2026-12-19): Customers page; v1 screens complete |
 | Reference product | [PRO BILLING](https://bill.proproduct.in/), a SaaS for photo studios we studied for ideas. We are **not** copying its look, branding or code. |
 
 ---
@@ -146,7 +146,7 @@ No staff accounts, no customer logins. Customers only see read-only share links 
 | P1 | Public quotation page | Read-only, via private link, printable/save as PDF |
 | P2 | Public bill page | Read-only, via private link, shows UPI QR for the balance |
 
-Navigation: a standard left sidebar on the computer, a bottom bar on the phone (Home · Bills · Quotations · Dues · More). The Home quick-action buttons (New Bill, New Quotation) are the main path.
+Navigation: a standard left sidebar on the computer, a bottom bar on the phone (Home · Bills · Quotations · Dues · More, where More opens Upcoming events, Customers and Settings). The Home quick-action buttons (New Bill, New Quotation, Money to collect, Upcoming events) are the main path.
 
 ## 7. Printed / shared documents
 
@@ -335,6 +335,7 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | M4 | **Done** (2026-12-19) | "Customer agreed" on a quotation opens a payment form (advance can be ₹0; UPI shows a QR) and creates a booking bill with the same lines, inclusions, events, discount and total via `accept_quotation()`; the quotation is locked as Accepted and links to its booking. Bill page: payments list (cancelled ones stay, crossed out, with reason), Add payment (defaults to the balance; amount, method, date, note; UPI QR), "Send receipt on WhatsApp" after a payment, Cancel payment, Cancel bill (only once payments are cancelled; cancelling a booking reopens its quotation). Counter bills left unpaid or part-paid in M2 can now be settled the same way. Checked in the browser: Q-0003 → B-0019 with ₹50,000 UPI advance, ₹30,000 cash added then cancelled, ₹65,000 paid → Paid; Cancel bill blocked while payments exist. 31 database tests pass. |
 | M5 | **Done** (2026-12-19) | Money to collect screen: totals (to collect, bills, customers, overdue), search, age filter (all / 7+ / 30+ / overdue), every unpaid bill oldest first with balance, paid/total, age, "Event over", last reminder and count. Overdue (red) = older than 30 days or the booking's last event has passed (`dues_list` view). WhatsApp reminder opens the customer's chat with a polite EN/TA message (editable in Settings) with balance and link (link page shows the UPI QR), and logs the reminder. Add payment right from the list. Cards up to wide screens, table on wide screens. Also closed an M2 gap: a counter part payment now needs a customer, like Pay later. Checked in the browser; 35 database tests pass. |
 | M6 | **Done** (2026-12-19) | Home: four big buttons (New Bill, New Quotation, Money to collect, Upcoming events); figures from `dashboard_summary()` (today's collection and payment count, total to collect with overdue, this month's collection, quotations awaiting reply and events in the next 7 days), each a tap-through; next events, recent bills and recent quotations. Upcoming events page (`event_list` view): grouped by day with Today/Tomorrow and weekday, time, venue, customer, tap-to-call, booking number and amount due; booked events plus dates from open quotations marked "Not confirmed" (toggle), ranges All upcoming / Next 30 days / Last 30 days. Figures cross-checked against the database; phone layout and Tamil checked. 38 database tests pass. Every v1 screen is now built except the Customers page (S9). |
+| S9 Customers | **Done** (2026-12-19) | Customers list (search by name or phone, sort by recent / name / owes most, billed and owed per customer) from the `customer_list` view; Add customer. Customer page: details with Edit (duplicate phone refused), Call, WhatsApp, New Bill and New Quotation started with the customer filled in, billed / paid / owes, and their bills and quotations. Also: phone bottom bar now has a **More** menu (Upcoming events, Customers, Settings) so every screen is reachable on a phone; bills, quotations and customers lists fit a phone screen. 40 database tests pass. **All v1 screens are built.** |
 | M7–M8 | Not started | |
 
 ### How to run locally

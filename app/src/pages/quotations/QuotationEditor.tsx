@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Field, IconButton, Money, MoneyInput, Notice, Trash } from '../../components/ui'
 import type { StringKey } from '../../i18n/strings'
 import { useI18n } from '../../i18n/I18nProvider'
@@ -54,8 +54,10 @@ export function QuotationEditor() {
 
   const [loaded, setLoaded] = useState(isNew)
   const [number, setNumber] = useState<string | null>(null)
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  // Started from a customer's page: ?name=&phone= fill the customer in.
+  const [params] = useSearchParams()
+  const [name, setName] = useState(() => (isNew ? params.get('name') ?? '' : ''))
+  const [phone, setPhone] = useState(() => (isNew ? params.get('phone') ?? '' : ''))
   const [knownName, setKnownName] = useState<string | null>(null)
   const [events, setEvents] = useState<EventDraft[]>([])
   const [lines, setLines] = useState<LineDraft[]>([])

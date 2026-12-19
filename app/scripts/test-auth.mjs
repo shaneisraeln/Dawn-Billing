@@ -39,7 +39,7 @@ async function test(name, fn) {
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
 
 const TABLES = ['studio_settings', 'studio_members', 'customers', 'items', 'packages', 'package_lines', 'quotations', 'bills', 'doc_lines', 'events', 'payments', 'reminders', 'counters', 'bill_totals', 'quotation_totals',
-  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list', 'quotation_list', 'dues_list', 'event_list']
+  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list', 'quotation_list', 'dues_list', 'event_list', 'customer_list']
 
 await test('Public sign-up is disabled', async () => {
   const { data, error } = await client().auth.signUp({ email: `stranger${Date.now()}@local.test`, password: 'abcdef123456' })
@@ -488,6 +488,29 @@ await test('Events: bookings listed as booked; open quotations as pending; cance
   assert(by(toBook.id).length === 0 && by(booking.id).join() === 'booked', 'accepted quotation shows once, as the booking')
   assert(by(cancelled.id).length === 0, 'cancelled booking left out')
   assert(by(toCancel.id).join() === 'pending', 'its reopened quotation shows as pending again')
+})
+
+// ---- Customers page ---------------------------------------------------------
+await test('Customers: totals leave out cancelled bills; lists filter by customer', async () => {
+  const c = await signedIn(MEMBER)
+  const phone = `7${String(Date.now()).slice(-9)}`
+  const { data: a } = await counterBill(c, { p_customer: { name: 'Totals', phone } })                         // 150 paid
+  const { data: b } = await counterBill(c, { p_customer: { phone }, p_payment: { method: 'cash', amount: 5000 } }) // 150, 50 paid
+  const { data: x } = await counterBill(c, { p_customer: { phone }, p_payment: null })                          // cancelled below
+  await c.rpc('cancel_bill', { p_bill: x.id })
+  const { data: cust } = await c.from('customer_list').select('*').eq('phone', phone).single()
+  assert(cust.bill_count === 2 && cust.total_billed === 30000 && cust.total_paid === 20000 && cust.balance === 10000, JSON.stringify(cust))
+  const { data: bl } = await c.from('bill_list').select('id').eq('customer_id', cust.id)
+  assert(bl.length === 3 && [a.id, b.id, x.id].every((id) => bl.some((r) => r.id === id)), 'bill_list by customer (cancelled still listed)')
+})
+
+await test('Customers: phone is normalized and must be unique', async () => {
+  const c = await signedIn(MEMBER)
+  const p = `6${String(Date.now()).slice(-9)}`
+  const { data: one, error } = await c.from('customers').insert({ name: 'Norm', phone: `+91 ${p.slice(0, 5)}-${p.slice(5)}` }).select('phone').single()
+  assert(!error && one.phone === p, `normalized: ${error?.message ?? one.phone}`)
+  const { error: dup } = await c.from('customers').insert({ name: 'Dup', phone: p })
+  assert(dup?.code === '23505', `duplicate phone refused, got ${dup?.code}`)
 })
 
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')
