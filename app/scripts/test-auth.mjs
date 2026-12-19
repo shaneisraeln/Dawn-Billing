@@ -39,7 +39,7 @@ async function test(name, fn) {
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
 
 const TABLES = ['studio_settings', 'studio_members', 'customers', 'items', 'packages', 'package_lines', 'quotations', 'bills', 'doc_lines', 'events', 'payments', 'reminders', 'counters', 'bill_totals', 'quotation_totals',
-  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list', 'quotation_list', 'dues_list']
+  'item_categories', 'event_types', 'payment_methods', 'discount_presets', 'bill_list', 'quotation_list', 'dues_list', 'event_list']
 
 await test('Public sign-up is disabled', async () => {
   const { data, error } = await client().auth.signUp({ email: `stranger${Date.now()}@local.test`, password: 'abcdef123456' })
@@ -448,6 +448,46 @@ await test('Reminders: members can log them, the list shows the last one; non-me
   assert(row.reminder_count === 2 && row.last_reminder_at, JSON.stringify(row))
   const out = await signedIn(OUTSIDER)
   assert((await out.from('reminders').insert({ bill_id: b.id })).error, 'outsider cannot log reminders')
+})
+
+// ---- M6: home figures and events ------------------------------------------
+await test('Non-member cannot read dashboard figures', async () => {
+  assert((await (await signedIn(OUTSIDER)).rpc('dashboard_summary')).error, 'outsider dashboard_summary should fail')
+})
+
+await test('Dashboard: today\'s collection counts new payments, not cancelled ones', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: before } = await c.rpc('dashboard_summary')
+  const { data: b } = await counterBill(c, { p_customer: { name: 'Dash' }, p_payment: null })
+  const { data: payId } = await c.rpc('add_payment', { p_bill: b.id, p_amount: 10000, p_method: 'cash' })
+  const { data: mid } = await c.rpc('dashboard_summary')
+  assert(mid.today_collection - before.today_collection === 10000, `today +100: ${before.today_collection} -> ${mid.today_collection}`)
+  assert(mid.month_collection - before.month_collection === 10000, 'month +100')
+  assert(mid.to_collect - before.to_collect === 5000, `to collect +50: ${before.to_collect} -> ${mid.to_collect}`)
+  await c.rpc('cancel_payment', { p_payment: payId })
+  const { data: after } = await c.rpc('dashboard_summary')
+  assert(after.today_collection === before.today_collection, 'cancelled payment no longer counted')
+})
+
+await test('Events: bookings listed as booked; open quotations as pending; cancelled/declined left out', async () => {
+  const c = await signedIn(MEMBER)
+  const day = '2031-03-0' + (1 + Math.floor(Math.random() * 8))
+  const ev = [{ name: 'Wedding', date: day }]
+  const { data: pending } = await saveQ(c, { p_events: ev })
+  const { data: declined } = await saveQ(c, { p_events: ev })
+  await c.rpc('set_quotation_status', { p_id: declined.id, p_status: 'declined' })
+  const { data: toBook } = await saveQ(c, { p_events: ev })
+  const { data: booking } = await c.rpc('accept_quotation', { p_id: toBook.id, p_advance: null })
+  const { data: toCancel } = await saveQ(c, { p_events: ev })
+  const { data: cancelled } = await c.rpc('accept_quotation', { p_id: toCancel.id, p_advance: null })
+  await c.rpc('cancel_bill', { p_bill: cancelled.id })
+  const { data: rows } = await c.from('event_list').select('source, doc_id').eq('date', day)
+  const by = (id) => rows.filter((r) => r.doc_id === id).map((r) => r.source)
+  assert(by(pending.id).join() === 'pending', 'open quotation is pending')
+  assert(by(declined.id).length === 0, 'declined quotation left out')
+  assert(by(toBook.id).length === 0 && by(booking.id).join() === 'booked', 'accepted quotation shows once, as the booking')
+  assert(by(cancelled.id).length === 0, 'cancelled booking left out')
+  assert(by(toCancel.id).join() === 'pending', 'its reopened quotation shows as pending again')
 })
 
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')

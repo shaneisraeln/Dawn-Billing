@@ -8,6 +8,7 @@ import { BillsList } from './pages/bills/BillsList'
 import { NewCounterBill } from './pages/bills/NewCounterBill'
 import { Dashboard } from './pages/Dashboard'
 import { Dues } from './pages/Dues'
+import { Events } from './pages/Events'
 import { QuotationDetail } from './pages/quotations/QuotationDetail'
 import { QuotationEditor } from './pages/quotations/QuotationEditor'
 import { QuotationsList } from './pages/quotations/QuotationsList'
@@ -43,7 +44,7 @@ export default function App() {
               <Route path="quotations/:id" element={<QuotationDetail />} />
               <Route path="quotations/:id/edit" element={<QuotationEditor />} />
               <Route path="dues" element={<Dues />} />
-              <Route path="events" element={<Placeholder title="navEvents" />} />
+              <Route path="events" element={<Events />} />
               <Route path="customers/*" element={<Placeholder title="navCustomers" />} />
               <Route path="settings" element={<SettingsLayout />}>
                 <Route index element={<StudioSettings />} />
