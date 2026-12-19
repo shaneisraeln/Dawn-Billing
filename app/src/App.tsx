@@ -5,7 +5,12 @@ import { AppLayout } from './components/AppLayout'
 import { I18nProvider } from './i18n/I18nProvider'
 import { Dashboard } from './pages/Dashboard'
 import { Placeholder } from './pages/Placeholder'
-import { Settings } from './pages/Settings'
+import { AccountSettings } from './pages/settings/AccountSettings'
+import { ItemsSettings } from './pages/settings/ItemsSettings'
+import { OptionsSettings } from './pages/settings/OptionsSettings'
+import { PackageEditor, PackagesList } from './pages/settings/PackagesSettings'
+import { SettingsLayout } from './pages/settings/SettingsLayout'
+import { StudioSettings } from './pages/settings/StudioSettings'
 import { SharedDocument } from './pages/SharedDocument'
 
 export default function App() {
@@ -28,7 +33,14 @@ export default function App() {
               <Route path="dues" element={<Placeholder title="navDues" />} />
               <Route path="events" element={<Placeholder title="navEvents" />} />
               <Route path="customers/*" element={<Placeholder title="navCustomers" />} />
-              <Route path="settings" element={<Settings />} />
+              <Route path="settings" element={<SettingsLayout />}>
+                <Route index element={<StudioSettings />} />
+                <Route path="items" element={<ItemsSettings />} />
+                <Route path="packages" element={<PackagesList />} />
+                <Route path="packages/:id" element={<PackageEditor />} />
+                <Route path="options" element={<OptionsSettings />} />
+                <Route path="account" element={<AccountSettings />} />
+              </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

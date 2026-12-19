@@ -38,7 +38,8 @@ async function test(name, fn) {
 }
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
 
-const TABLES = ['studio_settings', 'studio_members', 'customers', 'items', 'packages', 'quotations', 'bills', 'doc_lines', 'events', 'payments', 'reminders', 'counters', 'bill_totals']
+const TABLES = ['studio_settings', 'studio_members', 'customers', 'items', 'packages', 'package_lines', 'quotations', 'bills', 'doc_lines', 'events', 'payments', 'reminders', 'counters', 'bill_totals', 'quotation_totals',
+  'item_categories', 'event_types', 'payment_methods', 'discount_presets']
 
 await test('Public sign-up is disabled', async () => {
   const { data, error } = await client().auth.signUp({ email: `stranger${Date.now()}@local.test`, password: 'abcdef123456' })
@@ -130,6 +131,78 @@ await test('"Sign out of all devices" signs out the other device', async () => {
   const { data: { session } } = await phone.auth.getSession()
   const { error: refreshErr } = await phone.auth.refreshSession({ refresh_token: session.refresh_token })
   assert(refreshErr, 'the phone session should no longer refresh')
+})
+
+// ---- M1: catalogue, options, logo storage --------------------------------
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+await test('Non-member cannot change the catalogue or option lists', async () => {
+  const c = await signedIn(OUTSIDER)
+  const { error: e1 } = await c.rpc('save_package', { pkg: { name_en: 'X', price: 1 }, lines: [] })
+  assert(e1, 'outsider save_package should fail')
+  const { error: e2 } = await c.from('discount_presets').insert({ name_en: 'X', kind: 'percent', value: 100 })
+  assert(e2, 'outsider insert discount should fail')
+  const { error: e3 } = await c.from('payment_methods').insert({ code: 'evil', name_en: 'Evil' })
+  assert(e3, 'outsider insert payment method should fail')
+})
+
+await test('Only members can upload a logo; anyone can view it', async () => {
+  const anonUp = await client().storage.from('branding').upload(`anon-${Date.now()}.png`, PNG, { contentType: 'image/png' })
+  assert(anonUp.error, 'anon upload should fail')
+  const outsider = await signedIn(OUTSIDER)
+  const outUp = await outsider.storage.from('branding').upload(`out-${Date.now()}.png`, PNG, { contentType: 'image/png' })
+  assert(outUp.error, 'outsider upload should fail')
+  const member = await signedIn(MEMBER)
+  const path = `test-${Date.now()}.png`
+  const up = await member.storage.from('branding').upload(path, PNG, { contentType: 'image/png' })
+  assert(!up.error, `member upload: ${up.error?.message}`)
+  const url = member.storage.from('branding').getPublicUrl(path).data.publicUrl
+  const res = await fetch(url)
+  assert(res.ok, `public logo fetch: ${res.status}`)
+  const del = await outsider.storage.from('branding').remove([path])
+  const still = await fetch(url)
+  assert(still.ok && (del.data?.length ?? 0) === 0, 'outsider must not delete the logo')
+  const { data: removed, error: rmErr } = await member.storage.from('branding').remove([path])
+  assert(!rmErr && removed.length === 1, `member remove: ${rmErr?.message ?? 'nothing removed'}`)
+  assert(!(await fetch(url)).ok, 'removed logo should be gone')
+})
+
+await test('Non-image files are refused for the logo', async () => {
+  const member = await signedIn(MEMBER)
+  const up = await member.storage.from('branding').upload(`x-${Date.now()}.html`, Buffer.from('<script>alert(1)</script>'), { contentType: 'text/html' })
+  assert(up.error, 'html upload should be refused')
+})
+
+await test('save_package saves package and lines together, in order', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: id, error } = await c.rpc('save_package', {
+    pkg: { name_en: 'Test pkg', price: 300000 },
+    lines: [{ description_en: 'A', qty: 1, rate: 100000 }, { description_en: 'B', qty: 2, rate: 100000 }],
+  })
+  assert(!error, `save_package: ${error?.message}`)
+  const { data: lines } = await c.from('package_lines').select('description_en, sort_order').eq('package_id', id).order('sort_order')
+  assert(lines.map((l) => l.description_en).join() === 'A,B', 'lines saved in order')
+  const { error: bad } = await c.rpc('save_package', { pkg: { id, name_en: 'Test pkg', price: 1 }, lines: [{ description_en: 'C', qty: 0, rate: 1 }] })
+  assert(bad, 'invalid line (qty 0) should fail')
+  const { data: after } = await c.from('package_lines').select('description_en').eq('package_id', id)
+  assert(after.length === 2, 'a failed save must not lose the old lines')
+  await c.from('packages').delete().eq('id', id)
+})
+
+await test('Line discounts reduce totals; percent discounts capped at 100%', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: cust } = await c.from('customers').insert({ name: 'Disc test' }).select().single()
+  const { data: number } = await c.rpc('next_doc_number', { counter_name: 'bill' })
+  const { data: bill } = await c.from('bills').insert({ number, kind: 'counter', customer_id: cust.id, discount: 1000 }).select().single()
+  const { error: lineErr } = await c.from('doc_lines').insert([
+    { bill_id: bill.id, description: 'Frame', qty: 2, rate: 50000, discount: 5000 },
+    { bill_id: bill.id, description: 'Print', qty: 1, rate: 2000, discount: 0 },
+  ])
+  assert(!lineErr, `lines: ${lineErr?.message}`)
+  const { data: tot } = await c.from('bill_totals').select('*').eq('bill_id', bill.id).single()
+  assert(tot.subtotal === 97000 && tot.total === 96000, `totals: ${JSON.stringify(tot)}`)
+  const { error } = await c.from('discount_presets').insert({ name_en: 'Too much', kind: 'percent', value: 10001 })
+  assert(error, '>100% discount should be refused')
 })
 
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')

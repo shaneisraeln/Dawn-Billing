@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { useAuth } from '../auth/AuthProvider'
-import { LanguageToggle } from '../components/LanguageToggle'
-import { useI18n } from '../i18n/I18nProvider'
+import { useAuth } from '../../auth/AuthProvider'
+import { LanguageToggle } from '../../components/LanguageToggle'
+import { useI18n } from '../../i18n/I18nProvider'
 
-// M0: account section only. Studio details, items and packages come in M1.
-export function Settings() {
+export function AccountSettings() {
   const { t } = useI18n()
   const { session, member, signOut } = useAuth()
   const [busy, setBusy] = useState(false)
@@ -16,8 +15,7 @@ export function Settings() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">{t('navSettings')}</h1>
+    <div className="space-y-5">
 
       <section className="card p-5">
         <h2 className="mb-3 font-semibold">{t('language')}</h2>

@@ -9,7 +9,7 @@
 | Product | Dawn Billing (working name, after the project folder) |
 | For | The family photography studio, used by the owner's parents |
 | Status | Planning, nothing built yet |
-| Version of this doc | 1.1 (2026-12-19): added authentication, conventional design |
+| Version of this doc | 1.2 (2026-12-19): customizable catalogue and discounts (M1) |
 | Reference product | [PRO BILLING](https://bill.proproduct.in/), a SaaS for photo studios we studied for ideas. We are **not** copying its look, branding or code. |
 
 ---
@@ -174,18 +174,26 @@ All money is stored as **integer paise** (₹1 = 100). All dates/times in **Asia
 |---|---|
 | `studio_settings` | single row: name, address, phone, logo_url, upi_id, default_language (`ta`/`en`), quotation_terms_en/ta, footer_note_en/ta, whatsapp templates (en/ta), quotation_valid_days |
 | `customers` | name, phone (unique when present), address, notes |
-| `items` | name_en, name_ta, price, kind (`counter`/`wedding`), quick_tap (bool), sort_order, active |
-| `packages` | name_en, name_ta, description_en/ta, price, active |
+| `item_categories` | name_en, name_ta, sort_order, active (editable list) |
+| `items` | name_en, name_ta, category_id, price, unit, description, kind (`counter`/`wedding`), quick_tap (bool), sort_order, active |
+| `packages` | name_en, name_ta, description_en/ta, price, sort_order, active. Price may be below the lines total (a built-in package discount). Saved with its lines in one transaction via `save_package()` |
 | `package_lines` | package_id, description_en/ta, qty, rate, sort_order |
 | `quotations` | number (Q-0001), customer_id, date, valid_until, status (`draft`/`sent`/`accepted`/`declined`/`expired`), discount, language, terms, notes, share_token, bill_id (set when accepted) |
 | `bills` | number (B-0001), kind (`counter`/`booking`), customer_id (nullable for counter), quotation_id (nullable), date, discount, language, notes, share_token, cancelled (bool) |
-| `doc_lines` | quotation_id **or** bill_id, description, qty, rate, sort_order (amount = qty × rate, computed) |
+| `doc_lines` | quotation_id **or** bill_id, item_id, description, qty, rate, discount (per line, paise), sort_order (amount = qty × rate − discount, computed) |
 | `events` | quotation_id and/or bill_id, name, date, start_time, end_time, venue, notes |
-| `payments` | bill_id, date, amount, method (`cash`/`upi`/`bank`), note, cancelled (bool) |
+| `payments` | bill_id, date, amount, method (code from `payment_methods`), note, cancelled (bool) |
+| `payment_methods` | code (stable, stored on payments), name_en, name_ta, shows_upi_qr, sort_order, active. Seeded: cash, upi, bank. Hidden, never deleted |
+| `event_types` | name_en, name_ta, sort_order, active. Quick buttons when adding events. Seeded: Engagement, Wedding, Reception, Pre-wedding shoot, Baby shower, Birthday |
+| `discount_presets` | name_en, name_ta, kind (`percent` in basis points / `amount` in paise), value, applies_to (`any`/`counter`/`wedding`), sort_order, active. When used, the resulting amount and its label (`discount_label`) are copied onto the bill or quotation, so editing a preset never changes old documents |
 | `reminders` | bill_id, sent_at, language |
 | `counters` | name (`quotation`/`bill`), next_value (numbers are given out in a database transaction, never reused) |
 
 Derived (views or computed in queries, never stored by hand): subtotal, total, paid, balance, bill status (`unpaid`/`part_paid`/`paid`), age in days.
+
+**Customizable by design.** Every list the parents choose from (item categories, items, packages, event types, payment methods, discounts) is a table edited from Settings, never hard-coded. Each has `name_en`, `name_ta`, `sort_order`, `active`. Things are hidden (`active = false`) rather than deleted when old documents may refer to them. Documents copy names and prices at the time they are made, so later edits never change old bills. To add a new kind of list: create a table with those four columns, apply the members-only policy, and add one `OptionList` config in `app/src/pages/settings/OptionsSettings.tsx`.
+
+**Files:** the studio logo lives in the public Storage bucket `branding` (images only, 2 MB max; anyone can view, only members can upload or delete).
 
 ## 9. Technical design
 
@@ -281,6 +289,8 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | 2026-12-19 | Payments: cash, UPI, bank; advances and part payments | Stated by owner |
 | 2026-12-19 | Runs on phone **and** shop computer, synced online | Stated by owner |
 | 2026-12-19 | Stack: React + TS + Vite PWA, Supabase, Cloudflare Pages | Free, one codebase for both devices, online sync |
+| 2026-12-19 | All option lists are editable tables (categories, event types, payment methods, discount presets); line-level and document-level discounts both supported | Owner: "if in the future we need to add discounts or add more options we should be able to do so" |
+| 2026-12-19 | Sample studio data lives in `supabase/seed.sql` (local only) until real details arrive | Lets M1–M6 be built and tested now |
 | 2026-12-19 | Hosting moved from Vercel to Cloudflare Pages | Vercel's free Hobby plan is for non-commercial use; a studio billing app is business use |
 | 2026-12-19 | Focus v1 on missed payments and slow quotations | The two stated pain points |
 | 2026-12-19 | WhatsApp via tap-to-open links, not automated sending | Free, no WhatsApp Business API needed |
@@ -292,9 +302,9 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | # | Question | Needed by |
 |---|---|---|
 | Q1 | What printer does the shop have: A4/A5 or a thermal receipt printer (58 mm / 80 mm)? | M2 |
-| Q2 | Studio name, address, phone, UPI ID, logo | M1 |
-| Q3 | List of counter items with prices (passport photo counts, frame sizes) | M1 |
-| Q4 | 2–3 wedding packages with contents and prices | M1 |
+| Q2 | Studio name, address, phone, UPI ID, logo (sample data used for now; enter real ones in Settings) | M7 |
+| Q3 | List of counter items with prices (sample list used for now) | M7 |
+| Q4 | 2–3 wedding packages with contents and prices (sample Silver/Gold/Platinum used for now) | M7 |
 | Q5 | Is the studio GST-registered? If yes, bills need GSTIN and tax lines | M2 |
 | Q6 | Default language for printed bills: Tamil or English? | M2 |
 | Q7 | Usual quotation terms (advance %, delivery time, cancellation) | M3 |
@@ -308,11 +318,12 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 |---|---|---|
 | PRD | Done | v1.0 written 2026-12-19; v1.1 adds authentication and design direction |
 | M0 | **Done** (2026-12-19) | React + Vite + Tailwind PWA in `/app`; full v1 schema in `/supabase/migrations`; sign-in, forgot/reset password, sign out, sign out of all devices, not-a-member screen, re-sign-in overlay that keeps unsaved work; Tamil/English toggle; sidebar (computer) and bottom bar (phone) layout. `npm run test:auth` runs 10 database-level auth tests, all passing; sign-in flows checked by hand in the browser. Not yet checked by hand: the re-sign-in overlay after a real session expiry, and the reset-password email link. |
-| M1–M8 | Not started | |
+| M1 | **Done** (2026-12-19) | Settings with tabs: Studio (details, logo upload/remove, UPI ID with test QR, language, quotation terms and footers), Items (searchable table, categories, add/edit/hide/delete), Packages (list with reorder; editor with lines, lines total, package price/discount), Options (categories, event types, payment methods, discounts, all add/rename/reorder/hide). Sample data in `supabase/seed.sql`. 15 database tests pass (adds non-member writes, logo storage, `save_package`, line discounts). All screens checked by hand in the browser, desktop and phone, English and Tamil. |
+| M2–M8 | Not started | |
 
 ### How to run locally
 1. Start Docker, then from the project root: `npx supabase start` (applies migrations).
 2. `cd app`, copy `.env.example` to `.env.local` and paste the publishable key printed by `supabase start`.
 3. `npm run dev`, then open http://localhost:5173.
-4. Local test accounts are in `supabase/local-dev-users.txt` (not committed). Create more with `node scripts/add-member.mjs` (see the file header).
-5. `npm run test:auth` re-runs the authentication tests.
+4. Local test accounts are in `supabase/local-dev-users.txt` (not committed). After `npx supabase db reset` (which reloads the sample data and wipes accounts) run `npm run dev:users` to recreate them. Create real accounts with `node scripts/add-member.mjs` (see the file header).
+5. `npm run test:auth` runs the database security and data tests.
