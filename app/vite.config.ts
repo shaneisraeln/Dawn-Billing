@@ -1,0 +1,29 @@
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg'],
+      manifest: {
+        name: 'Dawn Billing',
+        short_name: 'Dawn Billing',
+        description: 'Billing for the studio',
+        theme_color: '#1e5a8a',
+        background_color: '#f5f6f8',
+        display: 'standalone',
+        start_url: '/',
+        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+      },
+      workbox: {
+        // Never cache API calls: billing data must always be live.
+        navigateFallbackDenylist: [/^\/auth/, /^\/rest/],
+      },
+    }),
+  ],
+})

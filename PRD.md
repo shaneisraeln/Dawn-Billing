@@ -1,0 +1,318 @@
+# Dawn Billing: Product Requirements Document
+
+> **This file is the single source of truth for the project.**
+> Read it before starting any work. Update it whenever a decision is made, a scope changes, or a milestone moves.
+> Sections 12 (Decisions log), 13 (Open questions) and 14 (Progress) must always be current.
+
+| | |
+|---|---|
+| Product | Dawn Billing (working name, after the project folder) |
+| For | The family photography studio, used by the owner's parents |
+| Status | Planning, nothing built yet |
+| Version of this doc | 1.1 (2026-12-19): added authentication, conventional design |
+| Reference product | [PRO BILLING](https://bill.proproduct.in/), a SaaS for photo studios we studied for ideas. We are **not** copying its look, branding or code. |
+
+---
+
+## 1. Why we are building this
+
+The studio bills on paper today. Two problems cost money and time:
+
+1. **Missed payments.** Wedding customers pay an advance, then parts, and balances get forgotten. There is no single place that says who still owes what.
+2. **Slow quotations.** Every wedding quote is written from scratch, by hand, and is hard to send to the customer.
+
+The software must fix those two problems first. Everything else comes after.
+
+## 2. Who uses it
+
+| User | Notes |
+|---|---|
+| The two parents (owners) | The only users. Not technical. Comfortable with WhatsApp and UPI on a phone. Use Tamil and English. |
+
+No staff accounts, no customer logins. Customers only see read-only share links (quotation or bill).
+
+### Design principles (apply to every screen)
+
+1. **Minimal learning curve.** If a parent needs to be taught a screen twice, the screen is wrong.
+2. **Looks like normal billing software.** A familiar, conventional business layout, nothing flashy or experimental:
+   - Left sidebar menu on the computer (Dashboard, Bills, Quotations, Customers, Dues, Events, Settings); bottom bar on the phone.
+   - Dashboard with summary cards (today's collection, total to collect, upcoming events) and recent bills/quotations.
+   - Lists shown as tables with search, filters and status badges (Paid / Part paid / Unpaid, Draft / Sent / Accepted).
+   - Bill and quotation forms laid out like an invoice: customer at the top, item table in the middle, totals on the right.
+   - Neutral colours (white/light grey background, one accent colour), standard system font plus Noto Sans Tamil, clear primary buttons.
+   - Readable sizes: 16px body text, larger for amounts; buttons and rows comfortably tappable on a phone (about 44px).
+3. **No hidden menus.** Everything important is reachable from the home screen in one tap.
+4. **Few required fields.** Ask only for what is needed. Sensible defaults (today's date, Cash, quantity 1).
+5. **Bilingual.** Every label available in Tamil and English. Language toggle always visible. Printed documents can be in either language, chosen per document.
+6. **Forgiving.** Everything can be edited or cancelled. Nothing is deleted without a clear "Are you sure?", and payments are cancelled rather than deleted, so history stays.
+7. **Money is never wrong.** Totals and balances are always calculated, never typed by hand.
+
+## 3. What the studio sells
+
+| Type | Examples | How it is sold |
+|---|---|---|
+| **Counter sales** | Passport photos (various counts), photo frames (4×4, 12×10, 12×18 …) | Walk-in, paid immediately, usually cash or UPI. Customer name often unknown. |
+| **Weddings and events** | Engagement, wedding, reception: photo, video, album | Quotation → customer agrees → advance → part payments → final payment. Spans weeks or months. |
+
+## 4. Scope
+
+### In scope for version 1 (MVP)
+- Sign in (the two parents, one shared studio)
+- Home screen with the four main actions and money summary
+- Customers (created on the fly, never a separate chore)
+- Item catalogue (counter items) and package catalogue (wedding packages)
+- Counter bill (quick-tap)
+- Quotation with events, packages, extra items and discount
+- Share quotation and bill as a link and PDF over WhatsApp, in Tamil or English
+- Convert quotation → booking (a bill)
+- Payments: advance, part and final, each by cash, UPI or bank transfer
+- Money to collect (dues) with WhatsApp reminders
+- Upcoming events list
+- Printable bill and quotation with logo and UPI QR code
+- Settings: studio details, logo, UPI ID, default terms, language
+- Installable on phone and computer, synced online
+
+### Later (version 2+, only after v1 is in daily use)
+- Calendar month view
+- Delivery tracker (shoot → editing → album → print → delivered)
+- Expenses and monthly profit report
+- Excel/CSV export and import
+- Stock count for frames
+- Birthday and anniversary wishes
+- Event reminders to customers the day before
+- Option A/B/C quotations (Silver / Gold / Platinum side by side)
+
+### Out of scope (not planned)
+- Multiple studios, subscriptions, payment for the software
+- Staff accounts and permissions
+- Online payment gateway (UPI QR is enough; payment is recorded by hand)
+- Automatic WhatsApp sending (we use "tap to open WhatsApp with a ready message"; the parent presses Send)
+- GST invoicing, **unless** the studio is GST-registered (see Open questions)
+
+## 5. Key user flows
+
+### 5.1 Counter bill (target: under 30 seconds)
+1. Home → **New Bill**.
+2. Grid of quick-tap items with price. Tap to add; tap again to add one more; a "−" to reduce.
+3. Optional: customer name or phone (one field; matches existing customers as you type).
+4. Total shown large. Tap **Paid by Cash** or **Paid by UPI** (shows the studio UPI QR for the exact amount on screen for the customer to scan).
+5. Saved. Options: **Print**, **Send on WhatsApp**, **New bill**.
+- If the customer will pay later, tap **Pay later**; the bill appears in Money to collect.
+
+### 5.2 Wedding quotation (target: about a minute)
+1. Home → **New Quotation**.
+2. Customer: name + phone (required for quotations, for WhatsApp).
+3. Events: add one or more (name, e.g. Engagement / Wedding / Reception, date, optional time and venue). Quick buttons for the common event names.
+4. Pick a saved **package** → its lines are added. Add extra items. Edit any line's price or quantity.
+5. Optional discount (amount or %). Total calculated.
+6. Terms prefilled from Settings (editable). Valid until date (default +15 days).
+7. **Save** → **Send on WhatsApp** (Tamil or English message with private link) or **Print**.
+- Status: Draft → Sent → Accepted / Declined / Expired.
+
+### 5.3 Customer agrees → Booking
+1. Open the quotation → **Customer agreed**.
+2. Enter the advance (amount + cash/UPI/bank). Can be zero.
+3. A **booking bill** is created (number B-xxxx) with the same lines, events and total. The quotation becomes Accepted and is locked.
+4. Events show in Upcoming events.
+
+### 5.4 Taking a payment
+1. From the bill, Money to collect, or customer → **Add payment**.
+2. Amount (default = balance), method (Cash / UPI / Bank), date (default today), optional note.
+3. Balance updates. Bill status: **Unpaid → Part paid → Paid**.
+4. Option to send a receipt on WhatsApp.
+
+### 5.5 Money to collect (the fix for missed payments)
+- List of every bill with balance > 0, **oldest first**.
+- Each row: customer, bill number, total, paid, **balance**, age in days, last reminder date.
+- Red highlight when older than 30 days or past the event date.
+- **WhatsApp reminder** button opens WhatsApp with a polite ready message (Tamil or English) containing the balance and the bill link (link page shows the UPI QR).
+- Total to collect shown at the top.
+
+## 6. Screens
+
+| # | Screen | Purpose |
+|---|---|---|
+| S1 | Sign in | Email + password, remembered on the device |
+| S2 | **Home** | 4 big buttons: New Bill · New Quotation · Money to collect · Upcoming events. Under them: today's collections, total to collect, next 3 events, recent bills/quotations |
+| S3 | New / edit counter bill | Flow 5.1 |
+| S4 | New / edit quotation | Flow 5.2 |
+| S5 | Quotation detail | Status, share, print, **Customer agreed**, edit, decline |
+| S6 | Bill detail | Lines, payments list, balance, add payment, share, print |
+| S7 | Money to collect | Flow 5.5 |
+| S8 | Upcoming events | Events from bookings, next 30 days first, then later |
+| S9 | Customers | Search by name/phone; customer page shows their quotations, bills, balance |
+| S10 | Lists | All bills, all quotations; search and filter by status/date |
+| S11 | Settings | Studio details, logo, UPI ID, items, packages, terms, number prefixes, language |
+| P1 | Public quotation page | Read-only, via private link, printable/save as PDF |
+| P2 | Public bill page | Read-only, via private link, shows UPI QR for the balance |
+
+Navigation: a standard left sidebar on the computer, a bottom bar on the phone (Home · Bills · Quotations · Dues · More). The Home quick-action buttons (New Bill, New Quotation) are the main path.
+
+## 7. Printed / shared documents
+
+Both bill and quotation:
+- Studio logo, name, address, phone
+- Document title (BILL / QUOTATION, or Tamil), number, date
+- Customer name and phone
+- For weddings: list of events with dates and venues
+- Lines: item, qty, rate, amount
+- Subtotal, discount, **Total**, Paid, **Balance due**
+- **UPI QR** for the balance (bill) or advance/total (quotation), plus the UPI ID in text
+- Terms (quotation), thank-you note (footer)
+- Prints well on A4 and A5. Thermal receipt layout is **TBD** (see Open questions)
+- Tamil text must print correctly (use a Tamil-capable web font, e.g. Noto Sans Tamil)
+
+UPI QR content: `upi://pay?pa=<UPI_ID>&pn=<STUDIO_NAME>&am=<AMOUNT>&cu=INR&tn=<BILL_NO>`
+
+WhatsApp: `https://wa.me/91<phone>?text=<url-encoded message>`. Message templates are stored in Settings in both languages.
+
+## 8. Data model
+
+All money is stored as **integer paise** (₹1 = 100). All dates/times in **Asia/Kolkata**. Every table has `id uuid`, `created_at`, `updated_at`.
+
+| Table | Key fields |
+|---|---|
+| `studio_settings` | single row: name, address, phone, logo_url, upi_id, default_language (`ta`/`en`), quotation_terms_en/ta, footer_note_en/ta, whatsapp templates (en/ta), quotation_valid_days |
+| `customers` | name, phone (unique when present), address, notes |
+| `items` | name_en, name_ta, price, kind (`counter`/`wedding`), quick_tap (bool), sort_order, active |
+| `packages` | name_en, name_ta, description_en/ta, price, active |
+| `package_lines` | package_id, description_en/ta, qty, rate, sort_order |
+| `quotations` | number (Q-0001), customer_id, date, valid_until, status (`draft`/`sent`/`accepted`/`declined`/`expired`), discount, language, terms, notes, share_token, bill_id (set when accepted) |
+| `bills` | number (B-0001), kind (`counter`/`booking`), customer_id (nullable for counter), quotation_id (nullable), date, discount, language, notes, share_token, cancelled (bool) |
+| `doc_lines` | quotation_id **or** bill_id, description, qty, rate, sort_order (amount = qty × rate, computed) |
+| `events` | quotation_id and/or bill_id, name, date, start_time, end_time, venue, notes |
+| `payments` | bill_id, date, amount, method (`cash`/`upi`/`bank`), note, cancelled (bool) |
+| `reminders` | bill_id, sent_at, language |
+| `counters` | name (`quotation`/`bill`), next_value (numbers are given out in a database transaction, never reused) |
+
+Derived (views or computed in queries, never stored by hand): subtotal, total, paid, balance, bill status (`unpaid`/`part_paid`/`paid`), age in days.
+
+## 9. Technical design
+
+| Part | Choice | Why |
+|---|---|---|
+| App | **React + TypeScript + Vite**, installable PWA (`vite-plugin-pwa`) | One codebase for phone and computer; installs like an app |
+| Styling | Tailwind CSS | Fast to build large, clear UI |
+| Database, sign-in, files | **Supabase** (Postgres, Auth, Storage), free tier | Online sync between devices, row-level security. Free tier may not include downloadable backups, so we plan our own (see Q10) |
+| Hosting | **Cloudflare Pages**, free tier (Netlify as fallback) | Free tier allows business use; simple deploys from Git |
+| Language | Simple JSON dictionaries `en.json` / `ta.json`, one `t()` helper | No heavy i18n library needed |
+| QR codes | `qrcode` npm package | Generates UPI QR in the browser |
+| Printing / PDF | Print-specific CSS, browser "Print / Save as PDF" | No server-side PDF needed |
+| Public links | Postgres function (`security definer`) that returns one quotation/bill by `share_token` | Customers see only that document, nothing else |
+
+### Authentication and access control
+The app holds customer names, phone numbers and money records. **Nobody except the two parents may get in.**
+
+**Who can sign in**
+- Exactly two accounts, one per parent, created by us in the Supabase dashboard. No other accounts exist.
+- **Public sign-up is disabled** in Supabase. The sign-in screen has no "Create account" link.
+- An allowlist table `studio_members` (user_id, name, role = `owner`) lists the two parents. Being signed in is not enough: every database rule also checks the user is in `studio_members`. This protects the data even if sign-up were turned on by mistake.
+
+**Signing in**
+- Email + password (Supabase Auth). Minimum 10 characters for passwords.
+- "Forgot password" sends a reset link to the parent's email.
+- Supabase's built-in rate limits stop repeated password guessing; after 5 failed attempts the screen asks the user to wait before trying again.
+- Optional later: two-step sign-in (authenticator app, Supabase MFA).
+
+**Staying signed in**
+- On their own phone and shop computer the parents stay signed in, so they don't type a password every day.
+- **Sign out** button in Settings, plus **Sign out of all devices** (for a lost phone).
+- If the session expires or is revoked, the app goes straight to the sign-in screen and unsaved work is kept on screen until they sign in again.
+
+**What is protected**
+- Every app page requires sign-in. Visiting any page while signed out goes to the sign-in screen.
+- Row-level security on every table: read and write only for users in `studio_members`.
+- The only things reachable without signing in are the customer share pages (P1, P2), and only through the share-token function, which returns that one document and nothing else. Tokens are long and random (≥ 22 chars) and can be regenerated from the document to kill an old link.
+- Every record stores `created_by` (which parent made it).
+
+**Keys and secrets**
+- Only the public `anon` key goes in the app. The service-role key is never in the app or in Git.
+- `.env` files are never committed.
+
+**Acceptance tests (part of M0)**
+- Opening any app URL while signed out shows the sign-in screen.
+- A wrong password is refused; repeated wrong passwords are slowed down.
+- A user who is signed in but not in `studio_members` sees no data and cannot write any.
+- A share link shows only its own document; changing the token shows nothing.
+- "Sign out of all devices" signs out the other device.
+
+### Offline
+- v1 needs internet to save. It shows a clear "No internet, not saved" message rather than failing silently.
+- Offline queueing is a possible later improvement.
+
+### Project layout (planned)
+```
+/PRD.md              this document
+/CLAUDE.md           instructions for Claude sessions
+/app                 the React app
+/supabase            SQL migrations, seed data
+```
+
+## 10. Milestones
+
+Each milestone ends with something the parents can try. Acceptance criteria must pass before the next starts.
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Project setup + authentication | App runs locally; Supabase schema created by migration; sign-in and all authentication acceptance tests in §9 pass; Tamil/English toggle works |
+| M1 | Settings + catalogue | Studio details, logo, UPI ID, items and packages can be added and edited |
+| M2 | Counter bill | A passport photo bill can be made, paid by cash or UPI and printed in under 30 seconds |
+| M3 | Quotations | A wedding quotation with 3 events and a package is made in about a minute and sent on WhatsApp; customer link opens on a phone |
+| M4 | Bookings + payments | Accepting a quotation creates a booking; advance and part payments update the balance correctly |
+| M5 | Money to collect + reminders | All unpaid bills listed oldest first; WhatsApp reminder opens with correct message, balance and link |
+| M6 | Home + upcoming events | Home shows the summary and next events; everything reachable in one tap |
+| M7 | Go live | Deployed online; installed on the parents' phone and shop computer; parents' accounts created; sign-up disabled; real items and packages entered |
+| M8 | Two weeks of real use | Collect feedback from the parents, fix what confuses them, then pick v2 features |
+
+## 11. Success measures
+- A counter bill takes under 30 seconds.
+- A wedding quotation takes about a minute and reaches the customer on WhatsApp.
+- No paper bill book needed after M8.
+- Every rupee owed is visible in Money to collect; no balance is forgotten.
+- The parents can use it without asking for help after the first week.
+
+## 12. Decisions log
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-19 | Build our own instead of using PRO BILLING | Tailored to the family studio; no subscription |
+| 2026-12-19 | Only the two parents use it; no staff accounts | Stated by owner |
+| 2026-12-19 | Tamil and English throughout, including prints | Stated by owner |
+| 2026-12-19 | Payments: cash, UPI, bank; advances and part payments | Stated by owner |
+| 2026-12-19 | Runs on phone **and** shop computer, synced online | Stated by owner |
+| 2026-12-19 | Stack: React + TS + Vite PWA, Supabase, Cloudflare Pages | Free, one codebase for both devices, online sync |
+| 2026-12-19 | Hosting moved from Vercel to Cloudflare Pages | Vercel's free Hobby plan is for non-commercial use; a studio billing app is business use |
+| 2026-12-19 | Focus v1 on missed payments and slow quotations | The two stated pain points |
+| 2026-12-19 | WhatsApp via tap-to-open links, not automated sending | Free, no WhatsApp Business API needed |
+| 2026-12-19 | Proper authentication: two allowlisted accounts, no public sign-up, every page and table locked to `studio_members` (§9) | Owner: "we don't want everyone going there" |
+| 2026-12-19 | Design: conventional billing-software look (sidebar, dashboard cards, tables, invoice-style forms) | Owner preference: keep it normal and familiar |
+
+## 13. Open questions
+
+| # | Question | Needed by |
+|---|---|---|
+| Q1 | What printer does the shop have: A4/A5 or a thermal receipt printer (58 mm / 80 mm)? | M2 |
+| Q2 | Studio name, address, phone, UPI ID, logo | M1 |
+| Q3 | List of counter items with prices (passport photo counts, frame sizes) | M1 |
+| Q4 | 2–3 wedding packages with contents and prices | M1 |
+| Q5 | Is the studio GST-registered? If yes, bills need GSTIN and tax lines | M2 |
+| Q6 | Default language for printed bills: Tamil or English? | M2 |
+| Q7 | Usual quotation terms (advance %, delivery time, cancellation) | M3 |
+| Q8 | Bill/quotation number format: B-0001 / Q-0001 OK, or per year (2027-001)? | M2 |
+| Q9 | Final product name (keep "Dawn Billing"?) | M7 |
+| Q10 | Backups: check what Supabase's free tier keeps; if not enough, add a "Download backup" button in Settings and/or a scheduled database dump | M7 |
+
+## 14. Progress
+
+| Milestone | Status | Notes |
+|---|---|---|
+| PRD | Done | v1.0 written 2026-12-19; v1.1 adds authentication and design direction |
+| M0 | **Done** (2026-12-19) | React + Vite + Tailwind PWA in `/app`; full v1 schema in `/supabase/migrations`; sign-in, forgot/reset password, sign out, sign out of all devices, not-a-member screen, re-sign-in overlay that keeps unsaved work; Tamil/English toggle; sidebar (computer) and bottom bar (phone) layout. `npm run test:auth` runs 10 database-level auth tests, all passing; sign-in flows checked by hand in the browser. Not yet checked by hand: the re-sign-in overlay after a real session expiry, and the reset-password email link. |
+| M1–M8 | Not started | |
+
+### How to run locally
+1. Start Docker, then from the project root: `npx supabase start` (applies migrations).
+2. `cd app`, copy `.env.example` to `.env.local` and paste the publishable key printed by `supabase start`.
+3. `npm run dev`, then open http://localhost:5173.
+4. Local test accounts are in `supabase/local-dev-users.txt` (not committed). Create more with `node scripts/add-member.mjs` (see the file header).
+5. `npm run test:auth` re-runs the authentication tests.
