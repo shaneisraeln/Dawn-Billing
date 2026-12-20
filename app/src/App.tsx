@@ -9,7 +9,6 @@ import { NewCounterBill } from './pages/bills/NewCounterBill'
 import { CustomerDetail } from './pages/customers/CustomerDetail'
 import { CustomersList } from './pages/customers/CustomersList'
 import { Dashboard } from './pages/Dashboard'
-import { Dues } from './pages/Dues'
 import { Events } from './pages/Events'
 import { QuotationDetail } from './pages/quotations/QuotationDetail'
 import { QuotationEditor } from './pages/quotations/QuotationEditor'
@@ -44,7 +43,6 @@ export default function App() {
               <Route path="quotations/new" element={<QuotationEditor key="new" />} />
               <Route path="quotations/:id" element={<QuotationDetail />} />
               <Route path="quotations/:id/edit" element={<QuotationEditor />} />
-              <Route path="dues" element={<Dues />} />
               <Route path="events" element={<Events />} />
               <Route path="customers" element={<CustomersList />} />
               <Route path="customers/:id" element={<CustomerDetail />} />

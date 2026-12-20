@@ -4,7 +4,6 @@ import { Badge, Checkbox, Notice } from '../components/ui'
 import { useI18n } from '../i18n/I18nProvider'
 import { formatDate, formatTime } from '../lib/document'
 import { addDays, docLink, fetchEvents, isoDate, type EventRow } from '../lib/events'
-import { formatRupees } from '../lib/money'
 
 type Range = 'next30' | 'upcoming' | 'past30'
 
@@ -87,7 +86,6 @@ export function Events() {
                 </div>
                 <div className="flex flex-col items-end gap-1 text-sm">
                   <Link to={docLink(e)} className="font-medium text-brand-700 hover:underline">{e.doc_number}</Link>
-                  {e.balance !== null && e.balance > 0 && <span className="text-xs font-medium text-amber-800">{t('dueAmount', { amount: formatRupees(e.balance) })}</span>}
                   {e.customer_phone && <a href={`tel:+91${e.customer_phone}`} className="text-xs text-brand-700 hover:underline">{t('call')} {e.customer_phone}</a>}
                 </div>
               </li>

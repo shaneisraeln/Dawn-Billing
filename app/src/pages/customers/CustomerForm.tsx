@@ -3,7 +3,7 @@ import { Field, Modal, Notice } from '../../components/ui'
 import { useI18n } from '../../i18n/I18nProvider'
 import { supabase } from '../../lib/supabase'
 
-export type CustomerDraft = { id?: string; name: string; phone: string | null; address: string | null; notes: string | null }
+export type CustomerDraft = { id?: string; name: string; phone: string | null; email: string | null; address: string | null; notes: string | null }
 
 /** Add or edit a customer. Phone is optional but must be 10 digits and unique. */
 export function CustomerForm({ initial, onClose, onSaved }: {
@@ -17,7 +17,8 @@ export function CustomerForm({ initial, onClose, onSaved }: {
   const [error, setError] = useState<string | null>(null)
   const digits = (f.phone ?? '').replace(/\D/g, '')
   const phoneOk = digits.length === 0 || digits.length >= 10
-  const valid = f.name.trim().length > 0 && phoneOk
+  const emailOk = !(f.email ?? '').trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((f.email ?? '').trim())
+  const valid = f.name.trim().length > 0 && phoneOk && emailOk
 
   async function save() {
     setBusy(true)
@@ -25,6 +26,7 @@ export function CustomerForm({ initial, onClose, onSaved }: {
     const row = {
       name: f.name.trim(),
       phone: digits ? digits.slice(-10) : null,
+      email: f.email?.trim().toLowerCase() || null,
       address: f.address?.trim() || null,
       notes: f.notes?.trim() || null,
     }
@@ -49,6 +51,9 @@ export function CustomerForm({ initial, onClose, onSaved }: {
       </Field>
       <Field label={t('phone')} optional error={phoneOk ? null : t('errBadPhone')}>
         {(id) => <input id={id} className="input" inputMode="tel" value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} />}
+      </Field>
+      <Field label={t('customerEmail')} optional error={emailOk ? null : t('errBadEmail')}>
+        {(id) => <input id={id} type="email" inputMode="email" className="input" value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} />}
       </Field>
       <Field label={t('address')} optional>
         {(id) => <textarea id={id} rows={2} className="input py-2" value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} />}

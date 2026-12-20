@@ -1,23 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Field, Modal, Money, MoneyInput, Notice } from '../../components/ui'
-import { UpiQr } from '../../components/UpiQr'
 import type { StringKey } from '../../i18n/strings'
 import { useI18n } from '../../i18n/I18nProvider'
 import { formatRupees } from '../../lib/money'
 import { supabase } from '../../lib/supabase'
-import { nameOf, type DiscountPreset, type Item, type ItemCategory, type Lang, type PaymentMethod, type StudioSettings } from '../../lib/types'
+import { nameOf, type Item, type ItemCategory, type Lang, type StudioSettings } from '../../lib/types'
 import { useRows } from '../../lib/useRows'
 
 type Line = { key: string; itemId: string | null; customName?: string; qty: number; rate: number }
 
 const ERRORS: Record<string, StringKey> = {
-  customer_required: 'errCustomerRequired',
   bad_phone: 'errBadPhone',
-  discount_too_big: 'errDiscountTooBig',
-  bad_amount: 'errBadAmount',
+  bad_email: 'errBadEmail',
   no_lines: 'errNoLines',
 }
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
 let seq = 0
 
@@ -26,8 +25,6 @@ export function NewCounterBill() {
   const navigate = useNavigate()
   const items = useRows<Item>('items', ['sort_order', 'name_en'])
   const categories = useRows<ItemCategory>('item_categories')
-  const methods = useRows<PaymentMethod>('payment_methods')
-  const presets = useRows<DiscountPreset>('discount_presets')
   const [settings, setSettings] = useState<StudioSettings | null>(null)
 
   const [lines, setLines] = useState<Line[]>([])
@@ -37,13 +34,10 @@ export function NewCounterBill() {
   const [params] = useSearchParams()
   const [customerInput, setCustomerInput] = useState(() => params.get('phone') ?? params.get('name') ?? '')
   const [extraName, setExtraName] = useState(() => (params.get('phone') ? params.get('name') ?? '' : ''))
-  const [knownCustomer, setKnownCustomer] = useState<string | null>(null)
-  const [presetId, setPresetId] = useState('')
+  const [knownCustomer, setKnownCustomer] = useState<{ name: string; email: string | null } | null>(null)
+  const [email, setEmail] = useState(() => params.get('email') ?? '')
+  const [description, setDescription] = useState('')
   const [billLang, setBillLang] = useState<Lang | null>(null)
-  const [partial, setPartial] = useState(false)
-  const [partAmount, setPartAmount] = useState(0)
-  const [partOk, setPartOk] = useState(true)
-  const [upiFor, setUpiFor] = useState<PaymentMethod | null>(null)
   const [other, setOther] = useState<{ name: string; rate: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -86,18 +80,16 @@ export function NewCounterBill() {
   useEffect(() => {
     if (!phone) return
     let alive = true
-    supabase.from('customers').select('name').eq('phone', phone).maybeSingle().then(({ data }) => {
-      if (alive) setKnownCustomer(data?.name ?? null)
+    supabase.from('customers').select('name, email').eq('phone', phone).maybeSingle().then(({ data }) => {
+      if (!alive) return
+      setKnownCustomer(data ?? null)
+      if (data?.email) setEmail((e) => e || data.email)
     })
     return () => { alive = false }
   }, [phone])
 
-  const subtotal = lines.reduce((s, l) => s + Math.round(l.qty * l.rate), 0)
-  const applicablePresets = presets.rows.filter((p) => p.active && p.applies_to !== 'wedding')
-  const preset = applicablePresets.find((p) => p.id === presetId) ?? null
-  const discount = !preset ? 0 : Math.min(subtotal, preset.kind === 'percent' ? Math.round((subtotal * preset.value) / 10000) : preset.value)
-  const total = subtotal - discount
-  const payNow = partial ? partAmount : total
+  const total = lines.reduce((s, l) => s + Math.round(l.qty * l.rate), 0)
+  const emailOk = !email.trim() || EMAIL_RE.test(email.trim())
 
   function add(item: Item) {
     setError(null)
@@ -112,18 +104,17 @@ export function NewCounterBill() {
   const qtyOf = (itemId: string) => lines.find((l) => l.itemId === itemId)?.qty ?? 0
   const lineName = (l: Line) => (l.itemId ? nameOf(itemById.get(l.itemId) ?? { name_en: '?', name_ta: '' }, docLang) : l.customName ?? '')
 
-  async function save(payment: { method: string } | null) {
+  async function save() {
     if (!lines.length) return setError(t('errNoLines'))
+    if (!emailOk) return setError(t('errBadEmail'))
     setBusy(true)
     setError(null)
     const name = isPhone ? (knownCustomer ? null : extraName.trim() || null) : customerInput.trim() || null
-    const { data, error: err } = await supabase.rpc('create_counter_bill', {
-      p_customer: { name, phone },
-      p_lines: lines.map((l) => ({ item_id: l.itemId, description: lineName(l), qty: l.qty, rate: l.rate, discount: 0 })),
-      p_discount: discount,
-      p_discount_label: preset ? nameOf(preset, docLang) : null,
+    const { data, error: err } = await supabase.rpc('create_bill', {
+      p_customer: { name, phone, email: email.trim() || null },
+      p_lines: lines.map((l) => ({ item_id: l.itemId, description: lineName(l), qty: l.qty, rate: l.rate })),
       p_language: docLang,
-      p_payment: payment ? { method: payment.method, amount: payNow } : null,
+      p_description: description,
     })
     setBusy(false)
     if (err) {
@@ -133,14 +124,6 @@ export function NewCounterBill() {
     navigate(`/bills/${(data as { id: string }).id}`, { replace: true, state: { justCreated: true } })
   }
 
-  function pay(m: PaymentMethod) {
-    if (!lines.length) return setError(t('errNoLines'))
-    if (partial && (!partOk || partAmount <= 0 || partAmount > total)) return setError(t('errBadAmount'))
-    if (m.shows_upi_qr) setUpiFor(m)
-    else save({ method: m.code })
-  }
-
-  const activeMethods = methods.rows.filter((m) => m.active)
   const tabs: { id: string; label: string }[] = [
     { id: 'quick', label: t('quickItems') },
     ...categories.rows.filter((c) => c.active).map((c) => ({ id: c.id, label: nameOf(c, lang) })),
@@ -219,31 +202,21 @@ export function NewCounterBill() {
           <Field label={t('customerLabel')} optional>
             {(id) => <input id={id} className="input" autoComplete="off" value={customerInput} onChange={(e) => setCustomerInput(e.target.value)} />}
           </Field>
-          {phone && knownCustomer && <p className="text-sm text-green-800">{t('existingCustomer', { name: knownCustomer })}</p>}
+          {phone && knownCustomer && <p className="text-sm text-green-800">{t('existingCustomer', { name: knownCustomer.name })}</p>}
           {phone && !knownCustomer && (
             <Field label={t('customerName')} optional>
               {(id) => <input id={id} className="input" value={extraName} onChange={(e) => setExtraName(e.target.value)} />}
             </Field>
           )}
-          {applicablePresets.length > 0 && (
-            <Field label={t('discount')}>
-              {(id) => (
-                <select id={id} className="input" value={presetId} onChange={(e) => setPresetId(e.target.value)}>
-                  <option value="">{t('noDiscount')}</option>
-                  {applicablePresets.map((p) => <option key={p.id} value={p.id}>{nameOf(p, lang)}</option>)}
-                </select>
-              )}
-            </Field>
-          )}
+          <Field label={t('customerEmail')} optional error={emailOk ? null : t('errBadEmail')}>
+            {(id) => <input id={id} type="email" inputMode="email" autoComplete="off" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />}
+          </Field>
+          <Field label={t('billDescription')} optional help={t('billDescriptionHelp')}>
+            {(id) => <textarea id={id} rows={2} className="input py-2" value={description} onChange={(e) => setDescription(e.target.value)} />}
+          </Field>
         </div>
 
         <div ref={totalRef} className="space-y-1 border-t border-slate-200 bg-slate-50 px-4 py-3">
-          {discount > 0 && (
-            <>
-              <div className="flex justify-between text-sm"><span>{t('subtotal')}</span><Money paise={subtotal} /></div>
-              <div className="flex justify-between text-sm text-green-800"><span>{t('discount')}</span><span className="tabular-nums">−{formatRupees(discount)}</span></div>
-            </>
-          )}
           <div className="flex items-baseline justify-between">
             <span className="font-semibold">{t('total')}</span>
             <Money paise={total} className="text-3xl font-bold" />
@@ -251,24 +224,10 @@ export function NewCounterBill() {
         </div>
 
         <div className="space-y-3 border-t border-slate-200 px-4 py-3">
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" className="h-5 w-5 accent-brand-600" checked={partial} onChange={(e) => { setPartial(e.target.checked); setPartAmount(Math.floor(total / 2)) }} />
-            {t('partPayment')}
-          </label>
-          {partial && (
-            <Field label={t('amountPaidNow')}>{(id) => <MoneyInput id={id} value={partAmount} onChange={setPartAmount} onValidChange={setPartOk} />}</Field>
-          )}
           {error && <Notice kind="error">{error}</Notice>}
-          <div className="grid grid-cols-2 gap-2">
-            {activeMethods.map((m, i) => (
-              <button key={m.code} type="button" disabled={busy || !lines.length}
-                className={`${i < 2 ? 'btn-primary min-h-14 text-base' : 'btn-secondary'} ${activeMethods.length % 2 === 1 && i === activeMethods.length - 1 ? 'col-span-2' : ''}`}
-                onClick={() => pay(m)}>
-                {t('paidBy', { method: nameOf(m, lang) })}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="btn-secondary w-full" disabled={busy || !lines.length} onClick={() => save(null)}>{t('payLater')}</button>
+          <button type="button" className="btn-primary min-h-14 w-full text-base" disabled={busy || !lines.length} onClick={save}>
+            {busy ? t('saving') : t('saveBill')}
+          </button>
         </div>
       </section>
 
@@ -279,26 +238,6 @@ export function NewCounterBill() {
           <span className="text-sm font-medium">{lines.reduce((s, l) => s + l.qty, 0)} × · {t('total')}</span>
           <span className="text-lg font-bold tabular-nums">{formatRupees(total)} ↓</span>
         </button>
-      )}
-
-      {upiFor && (
-        <Modal title={`${t('scanToPay')} · ${formatRupees(payNow)}`} onClose={() => setUpiFor(null)}
-          footer={<>
-            <button className="btn-secondary" onClick={() => setUpiFor(null)}>{t('cancel')}</button>
-            <button className="btn-primary" disabled={busy} onClick={() => save({ method: upiFor.code })}>{busy ? t('saving') : t('paymentReceived')}</button>
-          </>}>
-          {settings?.upi_id ? (
-            <div className="flex flex-col items-center gap-3 py-2 text-center">
-              <UpiQr upiId={settings.upi_id} name={settings.name} amountPaise={payNow} size={240} className="rounded-lg border border-slate-200" />
-              <div className="text-3xl font-bold tabular-nums">{formatRupees(payNow)}</div>
-              <div className="text-sm text-slate-600">UPI: {settings.upi_id}</div>
-              <Notice kind="info">{t('upiCheckHint')}</Notice>
-            </div>
-          ) : (
-            <Notice kind="info">{t('noUpiId')}</Notice>
-          )}
-          {error && <Notice kind="error">{error}</Notice>}
-        </Modal>
       )}
 
       {other && (

@@ -10,6 +10,7 @@ export type CustomerRow = {
   id: string
   name: string
   phone: string | null
+  email: string | null
   address: string | null
   notes: string | null
   created_at: string
@@ -21,7 +22,7 @@ export type CustomerRow = {
   last_activity: string
 }
 
-type Sort = 'recent' | 'name' | 'owes'
+type Sort = 'recent' | 'name'
 const PAGE = 50
 
 export function CustomersList() {
@@ -39,9 +40,9 @@ export function CustomersList() {
     let alive = true
     const timer = setTimeout(async () => {
       let q = supabase.from('customer_list').select('*').limit(limit + 1)
-      q = sort === 'name' ? q.order('name') : sort === 'owes' ? q.order('balance', { ascending: false }).order('name') : q.order('last_activity', { ascending: false })
+      q = sort === 'name' ? q.order('name') : q.order('last_activity', { ascending: false })
       const s = search.trim().replace(/[%,()]/g, '')
-      if (s) q = q.or(`name.ilike.%${s}%,phone.ilike.%${s.replace(/\D/g, '') || s}%`)
+      if (s) q = q.or(`name.ilike.%${s}%,phone.ilike.%${s.replace(/\D/g, '') || s}%,email.ilike.%${s}%`)
       const { data, error: err } = await q
       if (!alive) return
       setError(err ? err.message : null)
@@ -63,7 +64,6 @@ export function CustomersList() {
         <select aria-label="Sort" className="input w-auto" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
           <option value="recent">{t('sortRecent')}</option>
           <option value="name">{t('sortName')}</option>
-          <option value="owes">{t('sortOwes')}</option>
         </select>
       </div>
       {error && <Notice kind="error">{t('errorGeneric', { message: error })}</Notice>}
@@ -73,8 +73,7 @@ export function CustomersList() {
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-4 py-3 font-medium">{t('customer')}</th>
-              <th className="hidden px-4 py-3 text-right font-medium sm:table-cell">{t('billed')}</th>
-              <th className="px-4 py-3 text-right font-medium">{t('owes')}</th>
+              <th className="px-4 py-3 text-right font-medium">{t('billed')}</th>
               <th className="hidden px-4 py-3 font-medium md:table-cell">{t('lastActivity')}</th>
             </tr>
           </thead>
@@ -87,12 +86,11 @@ export function CustomersList() {
                     {r.phone ?? '—'} · {r.bill_count} {t('bills').toLowerCase()} · {r.quotation_count} {t('quotations').toLowerCase()}
                   </div>
                 </td>
-                <td className="hidden px-4 py-3 text-right sm:table-cell"><Money paise={r.total_billed} /></td>
-                <td className="whitespace-nowrap px-4 py-3 text-right">{r.balance > 0 ? <Money paise={r.balance} className="font-semibold text-amber-800" /> : '—'}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-right"><Money paise={r.total_billed} /></td>
                 <td className="hidden whitespace-nowrap px-4 py-3 text-slate-600 md:table-cell">{formatDate(r.last_activity.slice(0, 10), lang)}</td>
               </tr>
             ))}
-            {!loading && rows.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-500">{search.trim() ? t('noMatches') : t('noCustomers')}</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={3} className="px-4 py-8 text-center text-slate-500">{search.trim() ? t('noMatches') : t('noCustomers')}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -101,7 +99,7 @@ export function CustomersList() {
       )}
 
       {adding && (
-        <CustomerForm initial={{ name: search.replace(/\d/g, '').trim(), phone: search.replace(/\D/g, '') || null, address: null, notes: null }}
+        <CustomerForm initial={{ name: search.replace(/\d/g, '').trim(), phone: search.replace(/\D/g, '') || null, email: null, address: null, notes: null }}
           onClose={() => setAdding(false)} onSaved={(id) => navigate(`/customers/${id}`)} />
       )}
     </div>

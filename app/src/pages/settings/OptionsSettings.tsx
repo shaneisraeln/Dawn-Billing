@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Badge, Checkbox, Field, IconButton, Modal, Money, MoneyInput, Notice, Pencil } from '../../components/ui'
+import { ArrowDown, ArrowUp, Badge, Checkbox, Field, IconButton, Modal, Notice, Pencil } from '../../components/ui'
 import type { StringKey } from '../../i18n/strings'
 import { useI18n } from '../../i18n/I18nProvider'
 import { supabase } from '../../lib/supabase'
-import { nameOf, type DiscountPreset, type EventType, type ItemCategory, type Named, type PaymentMethod } from '../../lib/types'
+import { nameOf, type EventType, type ItemCategory, type Named } from '../../lib/types'
 import { moveRow, useRows } from '../../lib/useRows'
 
 /**
@@ -144,70 +144,6 @@ function OptionForm<R extends Row>({ cfg, initial, rows, onClose, onSaved }: {
   )
 }
 
-function slugCode(name: string, taken: Set<string>) {
-  let base = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24)
-  if (!/^[a-z]/.test(base)) base = `m_${base}`.replace(/_+$/, '')
-  if (base.length < 2) base = 'method'
-  let code = base
-  for (let n = 2; taken.has(code); n++) code = `${base}_${n}`
-  return code
-}
-
-function DiscountValueField({ d, set, setValid }: { d: Partial<DiscountPreset>; set: (p: Partial<DiscountPreset>) => void; setValid: (ok: boolean) => void }) {
-  const { t } = useI18n()
-  const kind = d.kind ?? 'percent'
-  const [pctText, setPctText] = useState(() => (kind === 'percent' && d.value ? String(d.value / 100) : ''))
-  const pct = Number(pctText)
-  const pctOk = pctText.trim() !== '' && pct > 0 && pct <= 100 && /^\d+(\.\d{1,2})?$/.test(pctText.trim())
-  return (
-    <div className="space-y-4">
-      <Field label={t('discountKind')}>
-        {(id) => (
-          <select id={id} className="input" value={kind} onChange={(e) => {
-            const k = e.target.value as DiscountPreset['kind']
-            set({ kind: k, value: 0 })
-            setPctText('')
-            setValid(false)
-          }}>
-            <option value="percent">{t('discountPercent')}</option>
-            <option value="amount">{t('discountAmount')}</option>
-          </select>
-        )}
-      </Field>
-      {kind === 'percent' ? (
-        <Field label={t('discountValue')} error={pctText && !pctOk ? t('percentInvalid') : null}>
-          {(id) => (
-            <div className="relative">
-              <input id={id} inputMode="decimal" className="input pr-8" value={pctText} onChange={(e) => {
-                const v = e.target.value
-                setPctText(v)
-                const n = Number(v)
-                const ok = v.trim() !== '' && n > 0 && n <= 100 && /^\d+(\.\d{1,2})?$/.test(v.trim())
-                setValid(ok)
-                if (ok) set({ value: Math.round(n * 100) })
-              }} />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500">%</span>
-            </div>
-          )}
-        </Field>
-      ) : (
-        <Field label={t('discountValue')}>
-          {(id) => <MoneyInput id={id} value={d.value ?? 0} onChange={(v) => { set({ value: v }); setValid(v > 0) }} onValidChange={(ok) => !ok && setValid(false)} />}
-        </Field>
-      )}
-      <Field label={t('appliesTo')}>
-        {(id) => (
-          <select id={id} className="input" value={d.applies_to ?? 'any'} onChange={(e) => set({ applies_to: e.target.value as DiscountPreset['applies_to'] })}>
-            <option value="any">{t('appliesAny')}</option>
-            <option value="counter">{t('kindCounter')}</option>
-            <option value="wedding">{t('kindWedding')}</option>
-          </select>
-        )}
-      </Field>
-    </div>
-  )
-}
-
 export function OptionsSettings() {
   const { t } = useI18n()
 
@@ -221,42 +157,12 @@ export function OptionsSettings() {
     empty: { name_en: '', name_ta: '', active: true },
   }
 
-  const paymentMethods: ListConfig<PaymentMethod & Row> = {
-    table: 'payment_methods', keyColumn: 'code', title: 'paymentMethods', addLabel: 'addPaymentMethod',
-    empty: { name_en: '', name_ta: '', active: true, shows_upi_qr: false },
-    immutable: ['code'],
-    // Payments refer to the method; hide it instead of deleting.
-    allowDelete: false,
-    beforeInsert: (d, rows) => ({ code: slugCode(d.name_en ?? '', new Set(rows.map((r) => r.code))) }),
-    badges: (r) => (r.shows_upi_qr ? <Badge tone="blue">UPI QR</Badge> : null),
-    extraFields: [{
-      render: (d, set) => <Checkbox checked={!!d.shows_upi_qr} onChange={(v) => set({ shows_upi_qr: v })} label={t('showsUpiQr')} />,
-    }],
-  }
-
-  const discounts: ListConfig<DiscountPreset & Row> = {
-    table: 'discount_presets', keyColumn: 'id', title: 'discountPresets', addLabel: 'addDiscount',
-    empty: { name_en: '', name_ta: '', active: true, kind: 'percent', value: 0, applies_to: 'any' },
-    validate: (d) => (d.value ?? 0) > 0 && (d.kind !== 'percent' || (d.value ?? 0) <= 10000),
-    badges: (r) => (
-      <>
-        <Badge tone="green">{r.kind === 'percent' ? `${r.value / 100}%` : <Money paise={r.value} />}</Badge>
-        {r.applies_to !== 'any' && <Badge tone="amber">{r.applies_to === 'counter' ? t('kindCounter') : t('kindWedding')}</Badge>}
-      </>
-    ),
-    extraFields: [{
-      render: (d, set, setValid) => <DiscountValueField d={d} set={set} setValid={setValid} />,
-    }],
-  }
-
   return (
     <div className="space-y-5">
       <Notice kind="info">{t('optionsHelp')}</Notice>
       <div className="grid gap-5 xl:grid-cols-2">
         <OptionList cfg={categories} />
         <OptionList cfg={eventTypes} />
-        <OptionList cfg={paymentMethods} />
-        <OptionList cfg={discounts} />
       </div>
     </div>
   )

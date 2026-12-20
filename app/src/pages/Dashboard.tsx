@@ -4,18 +4,15 @@ import { useAuth } from '../auth/AuthProvider'
 import { Icon } from '../components/AppLayout'
 import { Badge, Money, Notice } from '../components/ui'
 import { useI18n } from '../i18n/I18nProvider'
-import { BILL_STATUS, formatDate, formatTime, QUOTATION_STATUS, type BillStatus, type QuotationStatus } from '../lib/document'
+import { formatDate, formatTime, QUOTATION_STATUS, type BillStatus, type QuotationStatus } from '../lib/document'
 import { addDays, docLink, fetchEvents, isoDate, type EventRow } from '../lib/events'
-import { formatRupees } from '../lib/money'
 import { supabase } from '../lib/supabase'
 
 type Summary = {
-  today_collection: number
-  today_payments: number
-  month_collection: number
-  to_collect: number
-  overdue: number
-  dues_count: number
+  today_billed: number
+  today_bills: number
+  month_billed: number
+  month_bills: number
   open_quotations: number
   events_7_days: number
 }
@@ -57,7 +54,7 @@ export function Dashboard() {
   const quick = [
     { to: '/bills/new', label: t('newBill'), icon: 'bill' as const, primary: true },
     { to: '/quotations/new', label: t('newQuotation'), icon: 'quote' as const, primary: true },
-    { to: '/dues', label: t('navDues'), icon: 'rupee' as const, primary: false },
+    { to: '/bills', label: t('navBills'), icon: 'bill' as const, primary: false },
     { to: '/events', label: t('navEvents'), icon: 'calendar' as const, primary: false },
   ]
 
@@ -82,13 +79,13 @@ export function Dashboard() {
 
       {/* Figures */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t('todayCollection')} to="/bills" value={summary ? <Money paise={summary.today_collection} /> : '…'}
-          sub={summary ? t('paymentsCount', { n: summary.today_payments }) : ''} />
-        <Stat label={t('totalToCollect')} to="/dues" value={summary ? <Money paise={summary.to_collect} /> : '…'}
-          sub={summary?.overdue ? <span className="font-medium text-red-700">{t('overdueOf', { amount: formatRupees(summary.overdue) })}</span> : summary ? `${summary.dues_count} ${t('navBills').toLowerCase()}` : ''} />
-        <Stat label={t('thisMonth')} to="/bills" value={summary ? <Money paise={summary.month_collection} /> : '…'} />
+        <Stat label={t('billsToday')} to="/bills" value={summary ? <Money paise={summary.today_billed} /> : '…'}
+          sub={summary ? t('billsCount', { n: summary.today_bills }) : ''} />
+        <Stat label={t('billsThisMonth')} to="/bills" value={summary ? <Money paise={summary.month_billed} /> : '…'}
+          sub={summary ? t('billsCount', { n: summary.month_bills }) : ''} />
+        <Stat label={t('eventsNext7')} to="/events" value={summary ? summary.events_7_days : '…'} />
         <Stat label={t('openQuotations')} to="/quotations" value={summary ? summary.open_quotations : '…'}
-          sub={summary ? `${t('eventsNext7')}: ${summary.events_7_days}` : ''} />
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -115,7 +112,7 @@ export function Dashboard() {
               </div>
               <div className="flex flex-col items-end gap-1">
                 <Money paise={b.total} className="text-sm font-semibold" />
-                <Badge tone={BILL_STATUS[b.status].tone}>{t(BILL_STATUS[b.status].label)}</Badge>
+                {b.status === 'cancelled' && <Badge tone="grey">{t('statusCancelled')}</Badge>}
               </div>
             </Link>
           ))}

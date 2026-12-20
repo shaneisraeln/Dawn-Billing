@@ -52,7 +52,7 @@ npx supabase link --project-ref <project-ref>
 ```powershell
 npx supabase db push --remote
 ```
-This creates every table, rule and function, all 8 migrations. It does **not** copy the sample data.
+This creates every table, rule and function (all the migrations). It does **not** copy the sample data.
 
 ## C. Put the app online (Cloudflare Pages)
 
@@ -114,10 +114,10 @@ On **each phone** (Chrome) and the **shop computer** (Chrome or Edge):
 2. Install it: phone, ⋮ → **Add to Home screen / Install app**; computer, the install icon in the address bar.
 
 Then, once, in **Settings**:
-- **Studio:** real name, address, phone, logo, **UPI ID** (scan the test QR with a UPI app to check the name), default bill language, terms, footer, WhatsApp messages
+- **Studio:** real name, address, phone, logo, default bill language, terms, footer, WhatsApp/email messages
 - **Items:** real counter items and prices; mark the most-sold as *Quick button*
 - **Packages:** real wedding packages
-- **Options:** check event types, payment methods, discounts
+- **Options:** check item categories and event types
 
 ## G. Looking after it
 

@@ -38,9 +38,10 @@ body {
   @apply mb-1 block text-sm font-medium text-slate-700;
 }
 
-/* Printing (PRD §7): only the document prints; works on A4 and A5. */
+/* Printing (PRD §7, v2.0): only the document prints, on A5 portrait. */
 @page {
-  margin: 12mm;
+  size: A5 portrait;
+  margin: 8mm;
 }
 @media print {
   html, body {
@@ -50,6 +51,22 @@ body {
     display: none !important;
   }
   .bill-doc {
-    font-size: 11pt;
+    font-size: 9pt;
+  }
+  .bill-doc h1 {
+    font-size: 13pt;
+  }
+  .bill-doc img {
+    max-height: 14mm;
+    max-width: 14mm;
+  }
+  .bill-doc table,
+  .bill-doc dl,
+  .bill-doc p,
+  .bill-doc section {
+    font-size: 9pt;
+  }
+  .bill-doc tr {
+    break-inside: avoid;
   }
 }

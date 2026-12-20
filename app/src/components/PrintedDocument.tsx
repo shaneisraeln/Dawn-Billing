@@ -2,11 +2,10 @@ import type { ReactNode } from 'react'
 import { docT, type DocKey } from '../i18n/docStrings'
 import { formatDate, formatQty, formatTime, lineAmount, type DocEvent, type SharedDoc } from '../lib/document'
 import { formatRupees } from '../lib/money'
-import { UpiQr } from './UpiQr'
 
 /**
  * A bill or quotation as printed and as the customer sees it (PRD §7).
- * Text follows the document's own language. Fits A4 and A5 (print CSS in index.css).
+ * Text follows the document's own language. Printed on A5 (print CSS in index.css).
  */
 export function PrintedDocument({ doc }: { doc: SharedDoc }) {
   const lang = doc.language
@@ -16,14 +15,12 @@ export function PrintedDocument({ doc }: { doc: SharedDoc }) {
   const footer = lang === 'ta' && studio.footer_note_ta ? studio.footer_note_ta : studio.footer_note_en
 
   const stamp: { text: string; tone: 'green' | 'red' | 'grey' } | null = isBill
-    ? doc.cancelled ? { text: T('cancelledStamp'), tone: 'red' }
-      : doc.totals.status === 'paid' ? { text: T('paidStamp'), tone: 'green' } : null
+    ? doc.cancelled ? { text: T('cancelledStamp'), tone: 'red' } : null
     : doc.status === 'accepted' ? { text: T('acceptedStamp'), tone: 'green' }
       : doc.status === 'declined' ? { text: T('declinedStamp'), tone: 'red' }
         : doc.status === 'expired' ? { text: T('expiredStamp'), tone: 'grey' } : null
   const stampTone = { green: 'border-green-700 text-green-700', red: 'border-red-700 text-red-700', grey: 'border-slate-500 text-slate-500' }
 
-  const showQr = isBill && !doc.cancelled && doc.totals.balance > 0 && !!studio.upi_id
 
   return (
     <article lang={lang} className="bill-doc mx-auto w-full max-w-[720px] bg-white text-slate-900 print:max-w-none">
@@ -52,7 +49,12 @@ export function PrintedDocument({ doc }: { doc: SharedDoc }) {
           <div className="text-xs uppercase tracking-wide text-slate-500">{isBill ? T('billedTo') : T('preparedFor')}</div>
           <div className="font-semibold">{doc.customer.name}</div>
           {doc.customer.phone && <div className="text-slate-600">{doc.customer.phone}</div>}
+          {doc.customer.email && <div className="text-slate-600">{doc.customer.email}</div>}
         </section>
+      )}
+
+      {isBill && doc.description && (
+        <p className="mt-3 whitespace-pre-line rounded border-l-4 border-slate-300 bg-slate-50 px-3 py-2 text-sm print:bg-transparent">{doc.description}</p>
       )}
 
       {doc.events.length > 0 && <EventsTable events={doc.events} T={T} lang={lang} />}
@@ -72,7 +74,6 @@ export function PrintedDocument({ doc }: { doc: SharedDoc }) {
               <td className="py-2 pr-2">
                 <div className={l.details ? 'font-medium' : ''}>{l.description}</div>
                 {l.details && <div className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-slate-600">{l.details}</div>}
-                {!!l.discount && <div className="text-xs text-slate-500">{T('discount')}: −{formatRupees(l.discount)}</div>}
                 <div className="text-xs text-slate-500 tabular-nums sm:hidden print:hidden">{formatQty(Number(l.qty))} × {formatRupees(l.rate)}</div>
               </td>
               <td className="hidden py-2 text-right tabular-nums sm:table-cell print:table-cell">{formatQty(Number(l.qty))}</td>
@@ -83,40 +84,9 @@ export function PrintedDocument({ doc }: { doc: SharedDoc }) {
         </tbody>
       </table>
 
-      <div className="mt-4 flex flex-col-reverse gap-6 sm:flex-row sm:items-start sm:justify-between print:flex-row print:items-start print:justify-between">
-        <div className="text-sm">
-          {showQr && isBill && (
-            <div className="flex items-center gap-3">
-              <UpiQr upiId={studio.upi_id} name={studio.name} amountPaise={doc.totals.balance} note={doc.number} size={112} className="rounded border border-slate-200" />
-              <div>
-                <div className="font-semibold">{T('scanToPay', { amount: formatRupees(doc.totals.balance) })}</div>
-                <div className="text-slate-600">UPI: {studio.upi_id}</div>
-                <div className="text-slate-500">{T('anyUpiApp')}</div>
-              </div>
-            </div>
-          )}
-          {isBill && doc.payments.length > 0 && (
-            <div className="mt-3">
-              <div className="text-xs uppercase tracking-wide text-slate-500">{T('payments')}</div>
-              {doc.payments.map((p, i) => (
-                <div key={i} className="tabular-nums">
-                  {formatDate(p.date, lang)} · {lang === 'ta' && p.method_ta ? p.method_ta : p.method_en} · {formatRupees(p.amount)}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
+      <div className="mt-4 flex justify-end">
         <dl className="w-full text-sm sm:w-72 print:w-72">
-          {doc.discount > 0 && (
-            <>
-              <Row label={T('subtotal')} value={formatRupees(doc.totals.subtotal)} />
-              <Row label={`${T('discount')}${doc.discount_label ? ` (${doc.discount_label})` : ''}`} value={`−${formatRupees(doc.discount)}`} />
-            </>
-          )}
           <Row label={T('total')} value={formatRupees(doc.totals.total)} strong />
-          {isBill && doc.totals.paid > 0 && <Row label={T('paid')} value={formatRupees(doc.totals.paid)} />}
-          {isBill && !doc.cancelled && doc.totals.balance > 0 && <Row label={T('balance')} value={formatRupees(doc.totals.balance)} strong boxed />}
         </dl>
       </div>
 
@@ -181,9 +151,9 @@ function EventsTable({ events, T, lang }: { events: DocEvent[]; T: (k: DocKey) =
   )
 }
 
-function Row({ label, value, strong, boxed }: { label: string; value: string; strong?: boolean; boxed?: boolean }) {
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex justify-between gap-4 py-1 ${strong ? 'text-base font-bold' : ''} ${boxed ? 'mt-1 rounded border-2 border-slate-800 px-2' : ''}`}>
+    <div className={`flex justify-between gap-4 border-t-2 border-slate-800 py-1.5 ${strong ? 'text-base font-bold' : ''}`}>
       <dt>{label}</dt>
       <dd className="whitespace-nowrap tabular-nums">{value}</dd>
     </div>

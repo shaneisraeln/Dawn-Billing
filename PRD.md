@@ -9,7 +9,7 @@
 | Product | Dawn Billing (working name, after the project folder) |
 | For | The family photography studio, used by the owner's parents |
 | Status | Planning, nothing built yet |
-| Version of this doc | 1.9 (2026-12-19): go-live preparation (M7) |
+| Version of this doc | 2.0 (2026-12-20): scope change: bills only, no discounts or payments, email sharing, A5 |
 | Reference product | [PRO BILLING](https://bill.proproduct.in/), a SaaS for photo studios we studied for ideas. We are **not** copying its look, branding or code. |
 
 ---
@@ -56,6 +56,13 @@ No staff accounts, no customer logins. Customers only see read-only share links 
 
 ## 4. Scope
 
+> **Scope change 2026-12-20 (owner, after the first demo).** The studio needs to **make bills and share them**, nothing more:
+> - **Removed:** discounts, all payment recording (advances, part payments, Paid/Unpaid status, UPI QR), and the Money to collect screen with its reminders.
+> - **Added:** a free-text **description** on each bill explaining what it covers; sharing by **email** as well as WhatsApp (customer email stored); printing on **A5**.
+> - Quotations stay; "Customer agreed" now simply **converts the quotation into a bill** (no advance).
+> - The payment and discount tables/functions stay in the database unused (no data loss, easy to bring back), but nothing in the app shows them. Sections 5.4 and 5.5 below are kept for history only.
+
+
 ### In scope for version 1 (MVP)
 - Sign in (the two parents, one shared studio)
 - Home screen with the four main actions and money summary
@@ -91,7 +98,9 @@ No staff accounts, no customer logins. Customers only see read-only share links 
 
 ## 5. Key user flows
 
-### 5.1 Counter bill (target: under 30 seconds)
+### 5.1 New bill (target: under 30 seconds). *Since v2.0: no payment step. Tap items, optional customer (name, phone, email) and description, **Save bill**, then Print / WhatsApp / Email.*
+
+*Original v1 flow:*
 1. Home → **New Bill**.
 2. Grid of quick-tap items with price. Tap to add; tap again to add one more; a "−" to reduce.
 3. Optional: customer name or phone (one field; matches existing customers as you type).
@@ -109,19 +118,19 @@ No staff accounts, no customer logins. Customers only see read-only share links 
 7. **Save** → **Send on WhatsApp** (Tamil or English message with private link) or **Print**.
 - Status: Draft → Sent → Accepted / Declined / Expired.
 
-### 5.3 Customer agrees → Booking
+### 5.3 Customer agrees → Booking. *Since v2.0: **Convert to bill**, with no advance; the bill gets a description listing the events.*
 1. Open the quotation → **Customer agreed**.
 2. Enter the advance (amount + cash/UPI/bank). Can be zero.
 3. A **booking bill** is created (number B-xxxx) with the same lines, events and total. The quotation becomes Accepted and is locked.
 4. Events show in Upcoming events.
 
-### 5.4 Taking a payment
+### 5.4 Taking a payment. *Removed in v2.0.*
 1. From the bill, Money to collect, or customer → **Add payment**.
 2. Amount (default = balance), method (Cash / UPI / Bank), date (default today), optional note.
 3. Balance updates. Bill status: **Unpaid → Part paid → Paid**.
 4. Option to send a receipt on WhatsApp.
 
-### 5.5 Money to collect (the fix for missed payments)
+### 5.5 Money to collect. *Removed in v2.0.*
 - List of every bill with balance > 0, **oldest first**.
 - Each row: customer, bill number, total, paid, **balance**, age in days, last reminder date.
 - Red highlight when older than 30 days or past the event date.
@@ -149,6 +158,9 @@ No staff accounts, no customer logins. Customers only see read-only share links 
 Navigation: a standard left sidebar on the computer, a bottom bar on the phone (Home · Bills · Quotations · Dues · More, where More opens Upcoming events, Customers and Settings). The Home quick-action buttons (New Bill, New Quotation, Money to collect, Upcoming events) are the main path.
 
 ## 7. Printed / shared documents
+
+*Since v2.0:* printed on **A5 portrait**; a bill shows studio, number, date, customer (name, phone, email), **description**, items, total. No discount, paid, balance or UPI QR. Shared as a private link by **WhatsApp** or **email** (opens the phone's or computer's mail app with subject, message and link; the parent presses Send).
+
 
 Both bill and quotation:
 - Studio logo, name, address, phone
@@ -305,6 +317,9 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | 2026-12-19 | Deploy by direct upload (`wrangler pages deploy`) from this computer; no GitHub needed | Fewer accounts for the owner to manage |
 | 2026-12-19 | Backups: weekly manual **Download backup** (JSON) kept in the owner's Google Drive; restore script for an empty project | Free Supabase plan cannot be relied on for backups |
 | 2026-12-19 | Password resets by the owner with `reset-password.mjs`; app's email reset kept but not relied on | Supabase's free built-in email is heavily limited |
+| 2026-12-20 | **Scope change:** bills only. Removed discounts, payments (and UPI QR) and Money to collect; added bill description, customer email and email sharing; print on A5 | Owner, after showing the first version: "we just need to generate bills and share them" |
+| 2026-12-20 | Email sharing via a `mailto:` link (device's own mail app, link to the bill) rather than an email-sending service | Free, no extra account, works like the WhatsApp button; the customer opens the link to view, print or save the PDF |
+| 2026-12-20 | Payment/discount tables and functions kept in the database but unused | No data lost; reversible if the studio wants them back |
 | 2026-12-19 | Hosting moved from Vercel to Cloudflare Pages | Vercel's free Hobby plan is for non-commercial use; a studio billing app is business use |
 | 2026-12-19 | Focus v1 on missed payments and slow quotations | The two stated pain points |
 | 2026-12-19 | WhatsApp via tap-to-open links, not automated sending | Free, no WhatsApp Business API needed |
@@ -340,6 +355,7 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | M6 | **Done** (2026-12-19) | Home: four big buttons (New Bill, New Quotation, Money to collect, Upcoming events); figures from `dashboard_summary()` (today's collection and payment count, total to collect with overdue, this month's collection, quotations awaiting reply and events in the next 7 days), each a tap-through; next events, recent bills and recent quotations. Upcoming events page (`event_list` view): grouped by day with Today/Tomorrow and weekday, time, venue, customer, tap-to-call, booking number and amount due; booked events plus dates from open quotations marked "Not confirmed" (toggle), ranges All upcoming / Next 30 days / Last 30 days. Figures cross-checked against the database; phone layout and Tamil checked. 38 database tests pass. Every v1 screen is now built except the Customers page (S9). |
 | S9 Customers | **Done** (2026-12-19) | Customers list (search by name or phone, sort by recent / name / owes most, billed and owed per customer) from the `customer_list` view; Add customer. Customer page: details with Edit (duplicate phone refused), Call, WhatsApp, New Bill and New Quotation started with the customer filled in, billed / paid / owes, and their bills and quotations. Also: phone bottom bar now has a **More** menu (Upcoming events, Customers, Settings) so every screen is reachable on a phone; bills, quotations and customers lists fit a phone screen. 40 database tests pass. **All v1 screens are built.** |
 | M7 | **Prepared, waiting for accounts** (2026-12-19) | Ready to deploy; needs the owner's free Supabase and Cloudflare accounts (see [DEPLOY.md](DEPLOY.md)). Built: Cloudflare Pages routing (`_redirects`) and strict security headers (`_headers`: no framing, no referrer, CSP limited to the app and Supabase); PNG app icons for Android/iPhone install; **Download backup** in Settings → Account (all tables to one JSON file) and `scripts/restore-backup.mjs` (empty project only; round trip tested: export → wipe → restore gave identical counts, rupee totals and document numbering); `scripts/reset-password.mjs` (also signs that login out everywhere); `scripts/check-env.mjs` guard so `npm run deploy` refuses a missing or secret key; `npm run check:prod` read-only live checks (sign-up off, anonymous reads nothing, migrations present, routes, headers, no secret key in the published app). 40 database tests pass. |
+| v2.0 scope change | **Done** (2026-12-20) | Bills only: New Bill has one **Save bill** button (no discount, no payment), optional customer name/phone/**email** and a **description**; `create_bill()` saves it. Bill page: WhatsApp, **Email** (mailto with subject, message and link), Print, Copy link, editable description, Cancel bill. Printout on **A5** (checked: 148 × 210 mm, one page) with description and email; no discount, paid, balance or UPI QR. Quotations: discount removed, optional customer email, Email button, **Convert to bill** (no advance; description filled from the events). Removed screens/settings: Money to collect, payment methods, discounts, UPI ID, reminder messages. Dashboard shows today's and this month's billing. Customers show email and amount billed (no "owes"). Database keeps the old payment/discount tables and functions unused. 42 database tests pass. |
 | M8 | Not started | |
 
 ### How to run locally

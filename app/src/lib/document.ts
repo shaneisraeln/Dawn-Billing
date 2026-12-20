@@ -24,10 +24,11 @@ export type SharedBill = {
   date: string
   kind: 'counter' | 'booking'
   cancelled: boolean
+  description: string | null
   language: Lang
   discount: number
   discount_label: string | null
-  customer: { name: string; phone: string | null } | null
+  customer: { name: string; phone: string | null; email?: string | null } | null
   lines: DocLine[]
   events: DocEvent[]
   payments: DocPayment[]
@@ -45,7 +46,7 @@ export type SharedQuotation = {
   terms: string | null
   discount: number
   discount_label: string | null
-  customer: { name: string; phone: string | null } | null
+  customer: { name: string; phone: string | null; email?: string | null } | null
   lines: DocLine[]
   events: DocEvent[]
   totals: { subtotal: number; total: number }

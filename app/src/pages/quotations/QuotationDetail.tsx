@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { PaymentForm, type PaymentInput } from '../../components/PaymentForm'
-import { paymentError } from '../../lib/paymentErrors'
 import { PrintedDocument } from '../../components/PrintedDocument'
 import { Badge, Notice } from '../../components/ui'
 import { useI18n } from '../../i18n/I18nProvider'
 import { formatDate, QUOTATION_STATUS, shareUrl, type QuotationStatus, type SharedQuotation } from '../../lib/document'
 import { supabase } from '../../lib/supabase'
-import { quotationMessage, whatsappUrl, type WhatsappTemplates } from '../../lib/whatsapp'
+import { emailSubject, emailUrl, quotationMessage, whatsappUrl, type WhatsappTemplates } from '../../lib/whatsapp'
 
 export function QuotationDetail() {
   const { t } = useI18n()
@@ -23,8 +21,6 @@ export function QuotationDetail() {
   const [busy, setBusy] = useState(false)
   const [billId, setBillId] = useState<string | null>(null)
   const [bookingNo, setBookingNo] = useState<string | null>(null)
-  const [agreeing, setAgreeing] = useState(false)
-  const [agreeError, setAgreeError] = useState<string | null>(null)
   const navigate = useNavigate()
 
   const load = useCallback(async () => {
@@ -63,16 +59,21 @@ export function QuotationDetail() {
     total: doc.totals.total, validUntil: doc.valid_until ? formatDate(doc.valid_until, doc.language) : null, link,
   })
 
-  async function agree(p: PaymentInput) {
+  // Customer agreed: make a bill with the same items and events (no advance),
+  // described by its events, e.g. "Engagement 12 Feb 2027, Wedding 14 Feb 2027".
+  async function convertToBill() {
+    if (!doc || !window.confirm(t('convertConfirm'))) return
     setBusy(true)
-    setAgreeError(null)
-    const { data, error: err } = await supabase.rpc('accept_quotation', {
-      p_id: id,
-      p_advance: p.amount > 0 ? { amount: p.amount, method: p.method, date: p.date, note: p.note } : null,
-    })
+    const { data, error: err } = await supabase.rpc('accept_quotation', { p_id: id, p_advance: null })
+    if (err) {
+      setBusy(false)
+      return setError(t('errorGeneric', { message: err.message }))
+    }
+    const billId = (data as { id: string }).id
+    const description = doc.events.map((e) => `${e.name} ${formatDate(e.date, doc.language)}${e.venue ? `, ${e.venue}` : ''}`).join('\n')
+    if (description) await supabase.from('bills').update({ description }).eq('id', billId)
     setBusy(false)
-    if (err) return setAgreeError(paymentError(err.message, t))
-    navigate(`/bills/${(data as { id: string }).id}`, { state: { bookingCreated: true } })
+    navigate(`/bills/${billId}`, { state: { bookingCreated: true } })
   }
 
   async function copy() {
@@ -100,6 +101,10 @@ export function QuotationDetail() {
           onClick={() => { if (rawStatus === 'draft') setStatus('sent') }}>
           {t('sendWhatsApp')}
         </a>
+        <a className="btn-secondary" href={emailUrl(doc.customer?.email, emailSubject('quotation', doc.language, doc.studio.name, doc.number), message)}
+          onClick={() => { if (rawStatus === 'draft') setStatus('sent') }}>
+          {t('sendEmail')}
+        </a>
         <button className="btn-secondary" onClick={() => window.print()}>{t('print')}</button>
         <button className="btn-secondary" onClick={copy}>{copied ? t('linkCopied') : t('copyLink')}</button>
         {!locked && <Link className="btn-secondary" to={`/quotations/${id}/edit`}>{t('edit')}</Link>}
@@ -109,21 +114,15 @@ export function QuotationDetail() {
             onClick={() => window.confirm(t('confirmDecline')) && setStatus('declined')}>{t('markDeclined')}</button>
         )}
         {rawStatus === 'declined' && <button className="btn-secondary" disabled={busy} onClick={() => setStatus('sent')}>{t('reopen')}</button>}
-        {!locked && <button className="btn border border-green-600 bg-green-600 text-white hover:bg-green-700" disabled={busy} onClick={() => setAgreeing(true)}>{t('customerAgreed')}</button>}
+        {!locked && <button className="btn border border-green-600 bg-green-600 text-white hover:bg-green-700" disabled={busy} onClick={convertToBill}>{t('convertToBill')}</button>}
       </div>
 
       {rawStatus === 'accepted' && billId && (
         <div className="no-print">
           <Notice kind="success">
-            {t('bookingBill')}: <Link to={`/bills/${billId}`} className="font-semibold underline">{bookingNo ?? t('bookingBill')}</Link>
+            {t('billFromQuotation')}: <Link to={`/bills/${billId}`} className="font-semibold underline">{bookingNo ?? t('billFromQuotation')}</Link>
           </Notice>
         </div>
-      )}
-
-      {agreeing && (
-        <PaymentForm title={t('customerAgreedTitle')} intro={t('customerAgreedHelp')} allowZero
-          maxAmount={doc.totals.total} defaultAmount={0} submitLabel={t('createBooking')}
-          busy={busy} error={agreeError} onSubmit={agree} onClose={() => { setAgreeing(false); setAgreeError(null) }} />
       )}
 
       <div className="card p-5 sm:p-8 print:border-0 print:p-0 print:shadow-none">

@@ -455,20 +455,6 @@ await test('Non-member cannot read dashboard figures', async () => {
   assert((await (await signedIn(OUTSIDER)).rpc('dashboard_summary')).error, 'outsider dashboard_summary should fail')
 })
 
-await test('Dashboard: today\'s collection counts new payments, not cancelled ones', async () => {
-  const c = await signedIn(MEMBER)
-  const { data: before } = await c.rpc('dashboard_summary')
-  const { data: b } = await counterBill(c, { p_customer: { name: 'Dash' }, p_payment: null })
-  const { data: payId } = await c.rpc('add_payment', { p_bill: b.id, p_amount: 10000, p_method: 'cash' })
-  const { data: mid } = await c.rpc('dashboard_summary')
-  assert(mid.today_collection - before.today_collection === 10000, `today +100: ${before.today_collection} -> ${mid.today_collection}`)
-  assert(mid.month_collection - before.month_collection === 10000, 'month +100')
-  assert(mid.to_collect - before.to_collect === 5000, `to collect +50: ${before.to_collect} -> ${mid.to_collect}`)
-  await c.rpc('cancel_payment', { p_payment: payId })
-  const { data: after } = await c.rpc('dashboard_summary')
-  assert(after.today_collection === before.today_collection, 'cancelled payment no longer counted')
-})
-
 await test('Events: bookings listed as booked; open quotations as pending; cancelled/declined left out', async () => {
   const c = await signedIn(MEMBER)
   const day = '2031-03-0' + (1 + Math.floor(Math.random() * 8))
@@ -511,6 +497,42 @@ await test('Customers: phone is normalized and must be unique', async () => {
   assert(!error && one.phone === p, `normalized: ${error?.message ?? one.phone}`)
   const { error: dup } = await c.from('customers').insert({ name: 'Dup', phone: p })
   assert(dup?.code === '23505', `duplicate phone refused, got ${dup?.code}`)
+})
+
+// ---- v2.0: bills only (no payments), description, email --------------------
+await test('create_bill: walk-in with no customer, description saved, no payments', async () => {
+  const c = await signedIn(MEMBER)
+  const { data, error } = await c.rpc('create_bill', { p_customer: {}, p_lines: LINE, p_language: 'en', p_description: 'Passport photos for visa' })
+  assert(!error && /^B-\d{4}$/.test(data.number), `create_bill: ${error?.message}`)
+  const { data: shared } = await client().rpc('get_shared_document', { token: data.share_token })
+  assert(shared.description === 'Passport photos for visa' && shared.customer === null && shared.payments.length === 0, JSON.stringify(shared).slice(0, 200))
+  assert(shared.totals.total === 15000, 'total')
+})
+
+await test('create_bill: email stored on the customer and shown on the share link; bad email refused', async () => {
+  const c = await signedIn(MEMBER)
+  const phone = `5${String(Date.now()).slice(-9)}`
+  const { data, error } = await c.rpc('create_bill', { p_customer: { name: 'Mail', phone, email: 'Mail.Test@Example.com' }, p_lines: LINE })
+  assert(!error, error?.message)
+  const { data: cust } = await c.from('customers').select('email').eq('phone', phone).single()
+  assert(cust.email === 'mail.test@example.com', `stored lower-case: ${cust.email}`)
+  const { data: shared } = await client().rpc('get_shared_document', { token: data.share_token })
+  assert(shared.customer.email === 'mail.test@example.com', 'email on share link')
+  const { error: bad } = await c.rpc('create_bill', { p_customer: { email: 'not-an-email' }, p_lines: LINE })
+  assert(bad?.message.includes('bad_email'), `expected bad_email, got ${bad?.message}`)
+  assert((await c.rpc('create_bill', { p_customer: {}, p_lines: [] })).error?.message.includes('no_lines'), 'no lines refused')
+  assert((await (await signedIn(OUTSIDER)).rpc('create_bill', { p_customer: {}, p_lines: LINE })).error, 'outsider refused')
+})
+
+await test('Dashboard counts bills billed today and this month', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: before } = await c.rpc('dashboard_summary')
+  const { data: b } = await c.rpc('create_bill', { p_customer: {}, p_lines: LINE })
+  const { data: after } = await c.rpc('dashboard_summary')
+  assert(after.today_bills - before.today_bills === 1 && after.today_billed - before.today_billed === 15000, JSON.stringify([before, after]))
+  await c.rpc('cancel_bill', { p_bill: b.id })
+  const { data: cancelled } = await c.rpc('dashboard_summary')
+  assert(cancelled.today_billed === before.today_billed, 'cancelled bill not counted')
 })
 
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')

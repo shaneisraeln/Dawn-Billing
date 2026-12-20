@@ -5,7 +5,7 @@ import type { StringKey } from '../../i18n/strings'
 import { useI18n } from '../../i18n/I18nProvider'
 import { formatRupees } from '../../lib/money'
 import { supabase } from '../../lib/supabase'
-import { nameOf, type DiscountPreset, type EventType, type Item, type Lang, type Package, type PackageLine, type StudioSettings } from '../../lib/types'
+import { nameOf, type EventType, type Item, type Lang, type Package, type PackageLine, type StudioSettings } from '../../lib/types'
 import { useRows } from '../../lib/useRows'
 
 type EventDraft = { key: string; name: string; date: string; start_time: string; end_time: string; venue: string }
@@ -26,7 +26,6 @@ const ERRORS: Record<string, StringKey> = {
   bad_phone: 'errPhoneRequired',
   bad_event: 'errBadEvent',
   no_lines: 'noLinesYet',
-  discount_too_big: 'errDiscountTooBig',
   locked: 'errLocked',
 }
 
@@ -48,7 +47,6 @@ export function QuotationEditor() {
   const items = useRows<Item>('items', ['sort_order', 'name_en'])
   const packages = useRows<Package>('packages', ['sort_order', 'name_en'])
   const eventTypes = useRows<EventType>('event_types')
-  const presets = useRows<DiscountPreset>('discount_presets')
   const [pkgLines, setPkgLines] = useState<PackageLine[]>([])
   const [settings, setSettings] = useState<StudioSettings | null>(null)
 
@@ -59,11 +57,9 @@ export function QuotationEditor() {
   const [name, setName] = useState(() => (isNew ? params.get('name') ?? '' : ''))
   const [phone, setPhone] = useState(() => (isNew ? params.get('phone') ?? '' : ''))
   const [knownName, setKnownName] = useState<string | null>(null)
+  const [email, setEmail] = useState(() => (isNew ? params.get('email') ?? '' : ''))
   const [events, setEvents] = useState<EventDraft[]>([])
   const [lines, setLines] = useState<LineDraft[]>([])
-  const [discountMode, setDiscountMode] = useState('') // '' | preset id | 'custom'
-  const [customDiscount, setCustomDiscount] = useState(0)
-  const [customLabel, setCustomLabel] = useState<string | null>(null)
   const [docLang, setDocLang] = useState<Lang | null>(null)
   const [validUntil, setValidUntil] = useState('')
   const [terms, setTerms] = useState<string | null>(null) // null = follow Settings
@@ -83,20 +79,16 @@ export function QuotationEditor() {
     if (isNew) return
     ;(async () => {
       const { data: q, error: e } = await supabase.from('quotations')
-        .select('*, customer:customers(name, phone), lines:doc_lines(*), events(*)').eq('id', id!).single()
+        .select('*, customer:customers(name, phone, email), lines:doc_lines(*), events(*)').eq('id', id!).single()
       if (e || !q) return setError(t('errorGeneric', { message: e?.message ?? 'not found' }))
       setNumber(q.number)
       setName(q.customer?.name ?? '')
       setPhone(q.customer?.phone ?? '')
+      setEmail(q.customer?.email ?? '')
       setDocLang(q.language)
       setValidUntil(q.valid_until ?? '')
       setTerms(q.terms ?? '')
       setNotes(q.notes ?? '')
-      if (q.discount > 0) {
-        setDiscountMode('custom')
-        setCustomDiscount(q.discount)
-        setCustomLabel(q.discount_label)
-      }
       setEvents([...q.events].sort((a, b) => a.date.localeCompare(b.date) || (a.start_time ?? '').localeCompare(b.start_time ?? ''))
         .map((ev) => ({ key: key(), name: ev.name, date: ev.date, start_time: ev.start_time?.slice(0, 5) ?? '', end_time: ev.end_time?.slice(0, 5) ?? '', venue: ev.venue ?? '' })))
       setLines([...q.lines].sort((a, b) => a.sort_order - b.sort_order).map((l) => ({
@@ -106,14 +98,6 @@ export function QuotationEditor() {
       setLoaded(true)
     })()
   }, [id, isNew, t])
-
-  // A saved discount that came from a preset reconnects to it, so its name
-  // follows the language and its amount follows the subtotal.
-  useEffect(() => {
-    if (discountMode !== 'custom' || !customLabel || !presets.rows.length) return
-    const p = presets.rows.find((x) => x.name_en === customLabel || (x.name_ta && x.name_ta === customLabel))
-    if (p) setDiscountMode(p.id)
-  }, [discountMode, customLabel, presets.rows])
 
   const L: Lang = docLang ?? settings?.default_language ?? 'en'
   const validDefault = settings ? todayPlus(settings.quotation_valid_days) : ''
@@ -134,10 +118,11 @@ export function QuotationEditor() {
   useEffect(() => {
     if (!phone10) return
     let alive = true
-    supabase.from('customers').select('name').eq('phone', phone10).maybeSingle().then(({ data }) => {
+    supabase.from('customers').select('name, email').eq('phone', phone10).maybeSingle().then(({ data }) => {
       if (!alive) return
       setKnownName(data?.name ?? null)
       if (data?.name) setName((n) => n || data.name)
+      if (data?.email) setEmail((e) => e || data.email)
     })
     return () => { alive = false }
   }, [phone10])
@@ -201,14 +186,12 @@ export function QuotationEditor() {
   const markMoney = (k: string, ok: boolean) => setInvalidMoney((s) => { const n = new Set(s); if (ok) n.delete(k); else n.add(k); return n })
 
   const subtotal = lines.reduce((s, l) => s + Math.round(l.qty * l.rate), 0)
-  const usablePresets = presets.rows.filter((p) => p.active && p.applies_to !== 'counter')
-  const preset = usablePresets.find((p) => p.id === discountMode) ?? null
-  const discount = discountMode === 'custom' ? customDiscount
-    : preset ? Math.min(subtotal, preset.kind === 'percent' ? Math.round((subtotal * preset.value) / 10000) : preset.value) : 0
-  const discountLabel = discountMode === 'custom' ? customLabel : preset ? nameOf(preset, L) : null
-  const total = Math.max(subtotal - discount, 0)
+  const total = subtotal
+
+  const emailOk = !email.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
 
   async function save() {
+    if (!emailOk) return setError(t('errBadEmail'))
     setBusy(true)
     setError(null)
     const { data, error: err } = await supabase.rpc('save_quotation', {
@@ -218,8 +201,8 @@ export function QuotationEditor() {
       p_lines: lines.filter((l) => l.description.trim()).map((l) => ({
         item_id: l.itemId, package_id: l.packageId, description: l.description, details: l.details, qty: l.qty, rate: l.rate, discount: 0,
       })),
-      p_discount: discount,
-      p_discount_label: discountLabel,
+      p_discount: 0,
+      p_discount_label: null,
       p_language: L,
       p_valid_until: validValue || null,
       p_terms: termsValue,
@@ -230,6 +213,8 @@ export function QuotationEditor() {
       const code = Object.keys(ERRORS).find((c) => err.message.includes(c))
       return setError(code ? t(ERRORS[code]) : t('errorGeneric', { message: err.message }))
     }
+    // Keep the customer's email for sharing (quotations save name and phone only).
+    if (phone10) await supabase.from('customers').update({ email: email.trim().toLowerCase() || null }).eq('phone', phone10)
     setDirty(false)
     navigate(`/quotations/${(data as { id: string }).id}`, { replace: true, state: { justSaved: true } })
   }
@@ -262,6 +247,9 @@ export function QuotationEditor() {
         </Field>
         <Field label={t('customerName')}>
           {(fid) => <input id={fid} className="input" value={name} onChange={(e) => { touch(); setName(e.target.value) }} />}
+        </Field>
+        <Field label={t('customerEmail')} optional error={emailOk ? null : t('errBadEmail')}>
+          {(fid) => <input id={fid} type="email" inputMode="email" className="input" value={email} onChange={(e) => { touch(); setEmail(e.target.value) }} />}
         </Field>
       </section>
 
@@ -348,25 +336,6 @@ export function QuotationEditor() {
         </div>
 
         <div className="mt-5 space-y-3 border-t border-slate-200 pt-4">
-          <div className="flex justify-between text-sm"><span className="text-slate-600">{t('subtotal')}</span><Money paise={subtotal} className="font-medium" /></div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t('discount')}>
-              {(fid) => (
-                <select id={fid} className="input" value={discountMode} onChange={(e) => { touch(); setDiscountMode(e.target.value); setCustomLabel(null) }}>
-                  <option value="">{t('noDiscount')}</option>
-                  {usablePresets.map((p) => <option key={p.id} value={p.id}>{nameOf(p, lang)}</option>)}
-                  <option value="custom">{t('customDiscount')}</option>
-                </select>
-              )}
-            </Field>
-            {discountMode === 'custom' && (
-              <Field label={t('customDiscount')}>
-                {(fid) => <MoneyInput id={fid} value={customDiscount} onChange={(v) => { touch(); setCustomDiscount(v) }} onValidChange={(ok) => markMoney('discount', ok)} />}
-              </Field>
-            )}
-          </div>
-          {discount > 0 && <div className="flex justify-between text-sm text-green-800"><span>{t('discount')}{discountLabel ? ` (${discountLabel})` : ''}</span><span className="tabular-nums">−{formatRupees(discount)}</span></div>}
-          {discount > subtotal && <Notice kind="error">{t('errDiscountTooBig')}</Notice>}
           <div className="flex items-baseline justify-between">
             <span className="font-semibold">{t('total')}</span>
             <Money paise={total} className="text-3xl font-bold" />
@@ -391,7 +360,7 @@ export function QuotationEditor() {
       {error && <Notice kind="error">{error}</Notice>}
       <div className="sticky bottom-14 z-10 -mx-4 flex items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:bottom-0 md:mx-0 md:rounded-lg md:border">
         <div className="text-sm text-slate-600">{t('total')}: <Money paise={total} className="text-lg font-bold text-slate-900" /></div>
-        <button className="btn-primary min-w-40" disabled={!canSave || discount > subtotal} onClick={save}>{busy ? t('saving') : t('saveQuotation')}</button>
+        <button className="btn-primary min-w-40" disabled={!canSave} onClick={save}>{busy ? t('saving') : t('saveQuotation')}</button>
       </div>
     </div>
   )

@@ -3,8 +3,8 @@ import { formatRupees } from './money'
 import type { Lang } from './types'
 
 const DEFAULT_BILL: Record<Lang, string> = {
-  en: 'Thank you for choosing {studio}!\nBill {number}: {total}{balance_line}\nView your bill: {link}',
-  ta: '{studio}-ஐத் தேர்ந்தெடுத்தமைக்கு நன்றி!\nபில் {number}: {total}{balance_line}\nஉங்கள் பில்: {link}',
+  en: 'Thank you for choosing {studio}!\nBill {number}: {total}\nView, print or save your bill here: {link}',
+  ta: '{studio}-ஐத் தேர்ந்தெடுத்தமைக்கு நன்றி!\nபில் {number}: {total}\nஉங்கள் பில்லைப் பார்க்க, அச்சிட அல்லது சேமிக்க: {link}',
 }
 
 const BALANCE_LINE: Record<Lang, string> = {
@@ -103,3 +103,17 @@ export function reminderMessage(opts: {
 export const DEFAULT_REMINDER_TEMPLATES = DEFAULT_REMINDER
 export const DEFAULT_TEMPLATES = DEFAULT_BILL
 export const DEFAULT_QUOTATION_TEMPLATES = DEFAULT_QUOTATION
+
+const SUBJECT: Record<'bill' | 'quotation', Record<Lang, string>> = {
+  bill: { en: 'Bill {number} from {studio}', ta: '{studio} - பில் {number}' },
+  quotation: { en: 'Quotation {number} from {studio}', ta: '{studio} - மதிப்பீடு {number}' },
+}
+
+export function emailSubject(kind: 'bill' | 'quotation', lang: Lang, studio: string, number: string) {
+  return SUBJECT[kind][lang].replace('{studio}', studio).replace('{number}', number)
+}
+
+/** Opens the device's mail app with subject and message filled in; the parent presses Send. */
+export function emailUrl(email: string | null | undefined, subject: string, body: string) {
+  return `mailto:${encodeURIComponent((email ?? '').trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}

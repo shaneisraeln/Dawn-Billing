@@ -31,9 +31,8 @@ const NAV: NavItem[] = [
   { to: '/', label: 'navDashboard', icon: 'home', mobile: true },
   { to: '/bills', label: 'navBills', icon: 'bill', mobile: true },
   { to: '/quotations', label: 'navQuotations', icon: 'quote', mobile: true },
-  { to: '/dues', label: 'navDues', short: 'navDuesShort', icon: 'rupee', mobile: true },
+  { to: '/customers', label: 'navCustomers', icon: 'users', mobile: true },
   { to: '/events', label: 'navEvents', short: 'navEventsShort', icon: 'calendar', mobile: false },
-  { to: '/customers', label: 'navCustomers', icon: 'users', mobile: false },
   { to: '/settings', label: 'navSettings', icon: 'settings', mobile: false },
 ]
 
