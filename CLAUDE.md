@@ -10,3 +10,4 @@ Billing software for a family photography studio (weddings, passport photos, fra
 - Authentication rules in §9 are mandatory: no public sign-up, every page needs sign-in, every table locked to `studio_members`.
 - Money is integer paise; dates are Asia/Kolkata; totals and balances are always computed, never stored by hand.
 - Never commit Supabase service keys or `.env` files.
+- Going live and day-to-day running (deploy, logins, backups, password resets) are in [DEPLOY.md](DEPLOY.md). Never ask the owner to paste the database password or service/secret key into chat.

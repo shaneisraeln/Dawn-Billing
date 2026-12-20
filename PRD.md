@@ -9,7 +9,7 @@
 | Product | Dawn Billing (working name, after the project folder) |
 | For | The family photography studio, used by the owner's parents |
 | Status | Planning, nothing built yet |
-| Version of this doc | 1.8 (2026-12-19): Customers page; v1 screens complete |
+| Version of this doc | 1.9 (2026-12-19): go-live preparation (M7) |
 | Reference product | [PRO BILLING](https://bill.proproduct.in/), a SaaS for photo studios we studied for ideas. We are **not** copying its look, branding or code. |
 
 ---
@@ -302,6 +302,9 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | 2026-12-19 | Overdue = more than 30 days since the bill date, or a booking whose last event date has passed | The two moments a missed payment is most likely |
 | 2026-12-19 | A reminder is logged when the parent taps "WhatsApp reminder" (the app cannot see whether it was actually sent) | Good enough to show "last reminded" without WhatsApp Business API |
 | 2026-12-19 | Upcoming events also shows dates from open (draft/sent, not expired) quotations, marked "Not confirmed" | Avoids double-booking a date while a customer is still deciding |
+| 2026-12-19 | Deploy by direct upload (`wrangler pages deploy`) from this computer; no GitHub needed | Fewer accounts for the owner to manage |
+| 2026-12-19 | Backups: weekly manual **Download backup** (JSON) kept in the owner's Google Drive; restore script for an empty project | Free Supabase plan cannot be relied on for backups |
+| 2026-12-19 | Password resets by the owner with `reset-password.mjs`; app's email reset kept but not relied on | Supabase's free built-in email is heavily limited |
 | 2026-12-19 | Hosting moved from Vercel to Cloudflare Pages | Vercel's free Hobby plan is for non-commercial use; a studio billing app is business use |
 | 2026-12-19 | Focus v1 on missed payments and slow quotations | The two stated pain points |
 | 2026-12-19 | WhatsApp via tap-to-open links, not automated sending | Free, no WhatsApp Business API needed |
@@ -321,7 +324,7 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | Q7 | Usual quotation terms (advance %, delivery time, cancellation) (sample terms used; edit in Settings → Studio) | M7 |
 | Q8 | Bill/quotation number format: B-0001 / Q-0001 OK, or per year (2027-001)? (B-0001 built) | M7 |
 | Q9 | Final product name (keep "Dawn Billing"?) | M7 |
-| Q10 | Backups: check what Supabase's free tier keeps; if not enough, add a "Download backup" button in Settings and/or a scheduled database dump | M7 |
+| ~~Q10~~ | ~~Backups~~ Resolved: weekly **Download backup** from Settings, restorable with `restore-backup.mjs` | Done |
 
 ## 14. Progress
 
@@ -336,7 +339,8 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | M5 | **Done** (2026-12-19) | Money to collect screen: totals (to collect, bills, customers, overdue), search, age filter (all / 7+ / 30+ / overdue), every unpaid bill oldest first with balance, paid/total, age, "Event over", last reminder and count. Overdue (red) = older than 30 days or the booking's last event has passed (`dues_list` view). WhatsApp reminder opens the customer's chat with a polite EN/TA message (editable in Settings) with balance and link (link page shows the UPI QR), and logs the reminder. Add payment right from the list. Cards up to wide screens, table on wide screens. Also closed an M2 gap: a counter part payment now needs a customer, like Pay later. Checked in the browser; 35 database tests pass. |
 | M6 | **Done** (2026-12-19) | Home: four big buttons (New Bill, New Quotation, Money to collect, Upcoming events); figures from `dashboard_summary()` (today's collection and payment count, total to collect with overdue, this month's collection, quotations awaiting reply and events in the next 7 days), each a tap-through; next events, recent bills and recent quotations. Upcoming events page (`event_list` view): grouped by day with Today/Tomorrow and weekday, time, venue, customer, tap-to-call, booking number and amount due; booked events plus dates from open quotations marked "Not confirmed" (toggle), ranges All upcoming / Next 30 days / Last 30 days. Figures cross-checked against the database; phone layout and Tamil checked. 38 database tests pass. Every v1 screen is now built except the Customers page (S9). |
 | S9 Customers | **Done** (2026-12-19) | Customers list (search by name or phone, sort by recent / name / owes most, billed and owed per customer) from the `customer_list` view; Add customer. Customer page: details with Edit (duplicate phone refused), Call, WhatsApp, New Bill and New Quotation started with the customer filled in, billed / paid / owes, and their bills and quotations. Also: phone bottom bar now has a **More** menu (Upcoming events, Customers, Settings) so every screen is reachable on a phone; bills, quotations and customers lists fit a phone screen. 40 database tests pass. **All v1 screens are built.** |
-| M7–M8 | Not started | |
+| M7 | **Prepared, waiting for accounts** (2026-12-19) | Ready to deploy; needs the owner's free Supabase and Cloudflare accounts (see [DEPLOY.md](DEPLOY.md)). Built: Cloudflare Pages routing (`_redirects`) and strict security headers (`_headers`: no framing, no referrer, CSP limited to the app and Supabase); PNG app icons for Android/iPhone install; **Download backup** in Settings → Account (all tables to one JSON file) and `scripts/restore-backup.mjs` (empty project only; round trip tested: export → wipe → restore gave identical counts, rupee totals and document numbering); `scripts/reset-password.mjs` (also signs that login out everywhere); `scripts/check-env.mjs` guard so `npm run deploy` refuses a missing or secret key; `npm run check:prod` read-only live checks (sign-up off, anonymous reads nothing, migrations present, routes, headers, no secret key in the published app). 40 database tests pass. |
+| M8 | Not started | |
 
 ### How to run locally
 1. Start Docker, then from the project root: `npx supabase start` (applies migrations).

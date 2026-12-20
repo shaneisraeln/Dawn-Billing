@@ -377,6 +377,13 @@ export const en = {
   sortName: 'Name A–Z',
   sortOwes: 'Owes most',
 
+  // Backup (M7)
+  backup: 'Backup',
+  backupHelp: 'Download a copy of all bills, quotations, customers and settings to this device. Do this once a week and keep the file safe (for example in Google Drive).',
+  downloadBackup: 'Download backup',
+  lastBackup: 'Last backup on this device',
+  backupDone: 'Backup downloaded: {bills} bills, {customers} customers.',
+
   // Share pages
   documentNotFound: 'This link is not valid.',
   loading: 'Loading…',
@@ -746,6 +753,12 @@ export const ta: Record<StringKey, string> = {
   sortRecent: 'சமீபத்தியவை முதலில்',
   sortName: 'பெயர் அ–ஃ',
   sortOwes: 'அதிக நிலுவை முதலில்',
+
+  backup: 'காப்புப் பிரதி',
+  backupHelp: 'எல்லா பில்கள், மதிப்பீடுகள், வாடிக்கையாளர்கள், அமைப்புகளின் நகலை இந்தச் சாதனத்தில் பதிவிறக்கவும். வாரம் ஒருமுறை செய்து, கோப்பைப் பாதுகாப்பாக வைக்கவும் (எ.கா. Google Drive).',
+  downloadBackup: 'காப்புப் பிரதி பதிவிறக்கு',
+  lastBackup: 'இந்தச் சாதனத்தில் கடைசி காப்புப் பிரதி',
+  backupDone: 'பதிவிறக்கப்பட்டது: {bills} பில்கள், {customers} வாடிக்கையாளர்கள்.',
 
   documentNotFound: 'இந்த இணைப்பு செல்லாது.',
   loading: 'ஏற்றுகிறது…',
