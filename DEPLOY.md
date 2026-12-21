@@ -54,29 +54,40 @@ npx supabase db push --remote
 ```
 This creates every table, rule and function (all the migrations). It does **not** copy the sample data.
 
-## C. Put the app online (Cloudflare Pages)
+## C. Put the app online (Cloudflare Pages, published from GitHub)
+
+The code lives at https://github.com/shaneisraeln/Dawn-Billing. Cloudflare builds and publishes it **automatically on every push to `main`**.
 
 1. Go to https://dash.cloudflare.com/sign-up and create a free account.
-2. Create the settings file `app\.env.production.local` with the two **public** values from step A4:
-   ```
-   VITE_SUPABASE_URL=https://abcd1234.supabase.co
-   VITE_SUPABASE_ANON_KEY=<anon / publishable key>
-   ```
-   This file is never committed (it is in `.gitignore`).
-3. Log in to Cloudflare and deploy:
-   ```powershell
-   cd app
-   ```
-   ```powershell
-   npx wrangler login
-   ```
-   ```powershell
-   npm run deploy
-   ```
-   The first time, it asks to create the project `dawn-billing`: say yes, production branch `main`. It prints the address, e.g. `https://dawn-billing.pages.dev` (if that name is taken, Cloudflare adds letters; use what it prints).
-4. Go back to step **A2 → URL Configuration** and enter that address.
+2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**. (If it offers to create a *Worker*, look for the **Pages** tab or "Looking to deploy Pages? Get started".)
+3. Connect your **GitHub** account, allow access to the **Dawn-Billing** repository, select it, then **Begin setup**.
+4. Fill in the build settings exactly:
 
-The deploy command refuses to run if the settings file is missing or holds the secret key by mistake.
+   | Setting | Value |
+   |---|---|
+   | Project name | `dawn-billing` (this becomes the web address) |
+   | Production branch | `main` |
+   | Framework preset | `None` |
+   | Build command | `npm run build` |
+   | Build output directory | `dist` |
+   | Root directory (advanced) | `app` |
+
+5. Under **Environment variables (advanced)**, add these three. The two Supabase values are the **public** ones from step A4:
+
+   | Variable | Value |
+   |---|---|
+   | `VITE_SUPABASE_URL` | `https://abcd1234.supabase.co` |
+   | `VITE_SUPABASE_ANON_KEY` | the **anon / publishable** key |
+   | `NODE_VERSION` | `22` |
+
+6. **Save and Deploy.** After 1–2 minutes it shows the address, e.g. `https://dawn-billing.pages.dev`. If that name was taken, Cloudflare adds letters; use what it shows.
+7. Go back to step **A2 → URL Configuration** and enter that address (Site URL, and the `/reset-password` redirect).
+
+The build stops with a clear message if the Supabase settings are missing, wrong, or the secret key by mistake, so a broken site is never published.
+
+**Updates later:** commit and `git push`; Cloudflare publishes the new version in a minute or two. If the push includes new files in `supabase/migrations`, run `npx supabase db push --remote` **first**.
+
+*Alternative without GitHub:* create `app\.env.production.local` with the two public values, then from `app`: `npx wrangler login` and `npm run deploy`.
 
 ## D. Create your parents' logins
 
@@ -127,5 +138,5 @@ Then, once, in **Settings**:
 | Forgotten password | When needed | `node scripts/reset-password.mjs <email>` (same `$env:` lines as step D). The app's "Forgot password?" email may not arrive: Supabase's free built-in email is very limited. |
 | Lost phone | When needed | Settings → Account → **Sign out of all devices**, then reset that password. |
 | Free plan pauses | If unused 7 days | Supabase pauses free projects after a week with no use. Daily use prevents it; if it happens, click **Restore** in the Supabase dashboard. |
-| App updates | After each change | From `app`: `npm run deploy`. Phones pick up the new version on the next open. |
-| Database changes | When new migrations exist | From the project folder: `npx supabase db push --remote`, **before** `npm run deploy`. |
+| App updates | After each change | `git push` to `main`; Cloudflare publishes it automatically. Phones pick up the new version on the next open. |
+| Database changes | When new migrations exist | From the project folder: `npx supabase db push --remote`, **before** pushing the app. |
