@@ -54,25 +54,23 @@ npx supabase db push --remote
 ```
 This creates every table, rule and function (all the migrations). It does **not** copy the sample data.
 
-## C. Put the app online (Cloudflare Pages, published from GitHub)
+## C. Put the app online (Cloudflare, published from GitHub)
 
-The code lives at https://github.com/shaneisraeln/Dawn-Billing. Cloudflare builds and publishes it **automatically on every push to `main`**.
+The code lives at https://github.com/shaneisraeln/Dawn-Billing. Cloudflare builds and publishes it **automatically on every push to `main`**. It runs as a Cloudflare **Worker** serving the site's files; the settings are in `app/wrangler.jsonc`.
 
-1. Go to https://dash.cloudflare.com/sign-up and create a free account.
-2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**. (If it offers to create a *Worker*, look for the **Pages** tab or "Looking to deploy Pages? Get started".)
-3. Connect your **GitHub** account, allow access to the **Dawn-Billing** repository, select it, then **Begin setup**.
-4. Fill in the build settings exactly:
+1. Create a free account at https://dash.cloudflare.com/sign-up.
+2. **Workers & Pages → Create → Import a repository**, connect **GitHub**, pick **Dawn-Billing**.
+3. Settings (if the project already exists: **Settings → Build** to change them):
 
    | Setting | Value |
    |---|---|
-   | Project name | `dawn-billing` (this becomes the web address) |
+   | Project name | `dawn-billing` |
    | Production branch | `main` |
-   | Framework preset | `None` |
    | Build command | `npm run build` |
-   | Build output directory | `dist` |
-   | Root directory (advanced) | `app` |
+   | Deploy command | `npx wrangler deploy` |
+   | Root directory / Path | `app` |
 
-5. Under **Environment variables (advanced)**, add these three. The two Supabase values are the **public** ones from step A4:
+4. **Build variables** (Settings → Build → Variables and secrets), using the **public** values from step A4:
 
    | Variable | Value |
    |---|---|
@@ -80,10 +78,11 @@ The code lives at https://github.com/shaneisraeln/Dawn-Billing. Cloudflare build
    | `VITE_SUPABASE_ANON_KEY` | the **anon / publishable** key |
    | `NODE_VERSION` | `22` |
 
-6. **Save and Deploy.** After 1–2 minutes it shows the address, e.g. `https://dawn-billing.pages.dev`. If that name was taken, Cloudflare adds letters; use what it shows.
-7. Go back to step **A2 → URL Configuration** and enter that address (Site URL, and the `/reset-password` redirect).
+   These must be **build** variables (used while building), not the Worker's runtime variables.
+5. **Deploy** (or **Retry build**). After 1–2 minutes the address is shown, like `https://dawn-billing.<your-account>.workers.dev`.
+6. Go back to step **A2 → URL Configuration** and enter that address (Site URL, and the `/reset-password` redirect).
 
-The build stops with a clear message if the Supabase settings are missing, wrong, or the secret key by mistake, so a broken site is never published.
+The build stops with a clear message if the Supabase variables are missing, wrong, or the secret key by mistake, so a broken site is never published.
 
 **Updates later:** commit and `git push`; Cloudflare publishes the new version in a minute or two. If the push includes new files in `supabase/migrations`, run `npx supabase db push --remote` **first**.
 

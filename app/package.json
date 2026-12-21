@@ -11,7 +11,7 @@
     "test:auth": "node scripts/test-auth.mjs",
     "dev:users": "node scripts/local-test-users.mjs",
     "check:prod": "node scripts/check-production.mjs",
-    "deploy": "node scripts/check-env.mjs && npm run build && npx --yes wrangler pages deploy dist --project-name dawn-billing --branch main"
+    "deploy": "node scripts/check-env.mjs && npm run build && npx --yes wrangler deploy"
   },
   "dependencies": {
     "@fontsource/noto-sans-tamil": "^5.3.1",
