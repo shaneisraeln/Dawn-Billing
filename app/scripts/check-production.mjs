@@ -76,7 +76,13 @@ await check('The site uses this database and no secret key', async () => {
   assert(js, 'could not find the app script')
   const code = await (await fetch(site + js)).text()
   assert(code.includes(new URL(url).host), 'the site was built for a different database')
-  assert(!/sb_secret_|service_role/.test(code), 'DANGER: a secret key is inside the published app')
+  // Look for actual keys, not the words: the Supabase library itself mentions "sb_secret_".
+  assert(!/sb_secret_[A-Za-z0-9_-]{8,}/.test(code), 'DANGER: a secret key (sb_secret_...) is inside the published app')
+  for (const jwt of code.match(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g) ?? []) {
+    let role = ''
+    try { role = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString()).role } catch { /* not a JWT */ }
+    assert(role !== 'service_role', 'DANGER: the service_role key is inside the published app')
+  }
 })
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll production checks passed')
