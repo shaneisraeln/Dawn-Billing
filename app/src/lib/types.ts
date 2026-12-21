@@ -8,6 +8,8 @@ export type StudioSettings = {
   address: string
   phone: string
   logo_url: string | null
+  signature_url: string | null
+  jurisdiction: string
   upi_id: string
   default_language: Lang
   quotation_terms_en: string

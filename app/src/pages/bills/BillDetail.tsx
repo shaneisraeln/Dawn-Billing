@@ -5,7 +5,9 @@ import { Badge, Field, Modal, Notice } from '../../components/ui'
 import { useI18n } from '../../i18n/I18nProvider'
 import { formatDate, shareUrl, type SharedBill } from '../../lib/document'
 import { supabase } from '../../lib/supabase'
-import { billMessage, emailSubject, emailUrl, whatsappUrl, type WhatsappTemplates } from '../../lib/whatsapp'
+import { useAuth } from '../../auth/AuthProvider'
+import { composeEmail, MAIL_APP_NAMES } from '../../lib/mail'
+import { billMessage, emailSubject, whatsappUrl, type WhatsappTemplates } from '../../lib/whatsapp'
 
 type BillRow = {
   share_token: string
@@ -19,6 +21,7 @@ type BillRow = {
 
 export function BillDetail() {
   const { t, lang } = useI18n()
+  const { session } = useAuth()
   const { id = '' } = useParams()
   const location = useLocation()
   const state = location.state as { justCreated?: boolean; bookingCreated?: boolean } | null
@@ -59,6 +62,7 @@ export function BillDetail() {
     total: doc.totals.total, balance: 0, link,
   })
   const subject = emailSubject('bill', doc.language, doc.studio.name, doc.number)
+  const mail = composeEmail({ to: doc.customer?.email, subject, body: message, from: session?.user.email })
 
   async function saveDescription() {
     setBusy(true)
@@ -117,7 +121,8 @@ export function BillDetail() {
 
       <div className="no-print flex flex-wrap gap-2">
         <a className="btn bg-green-600 text-white hover:bg-green-700" href={whatsappUrl(doc.customer?.phone, message)} target="_blank" rel="noopener noreferrer">{t('sendWhatsApp')}</a>
-        <a className="btn-primary" href={emailUrl(doc.customer?.email, subject, message)}>{t('sendEmail')}</a>
+        <a className="btn-primary" href={mail.url} {...(mail.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          title={t('sendEmailFrom', { app: MAIL_APP_NAMES[mail.app], email: session?.user.email ?? '' })}>{t('sendEmail')}</a>
         <button className="btn-secondary" onClick={() => window.print()}>{t('print')}</button>
         <button className="btn-secondary" onClick={copy}>{copied ? t('linkCopied') : t('copyLink')}</button>
       </div>

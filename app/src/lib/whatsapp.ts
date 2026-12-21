@@ -113,7 +113,3 @@ export function emailSubject(kind: 'bill' | 'quotation', lang: Lang, studio: str
   return SUBJECT[kind][lang].replace('{studio}', studio).replace('{number}', number)
 }
 
-/** Opens the device's mail app with subject and message filled in; the parent presses Send. */
-export function emailUrl(email: string | null | undefined, subject: string, body: string) {
-  return `mailto:${encodeURIComponent((email ?? '').trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-}

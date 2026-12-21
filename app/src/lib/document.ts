@@ -15,6 +15,8 @@ export type SharedStudio = {
   upi_id: string
   footer_note_en: string
   footer_note_ta: string
+  signature_url?: string | null
+  jurisdiction?: string | null
 }
 
 export type SharedBill = {

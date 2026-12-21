@@ -35,65 +35,74 @@ export function StudioSettings() {
     const { error } = await supabase.from('studio_settings').update({
       ...fields,
       name: fields.name.trim(),
+      jurisdiction: fields.jurisdiction.trim() || 'Coimbatore',
       phone: fields.phone.trim(),
     }).eq('id', true)
     setBusy(false)
     setMessage(error ? { kind: 'error', text: t('errorGeneric', { message: error.message }) } : { kind: 'success', text: t('saved') })
   }
 
-  async function onLogo(file: File | undefined) {
+  // Logo and owner's signature are images in the `branding` bucket.
+  type ImageField = 'logo_url' | 'signature_url'
+
+  async function onImage(field: ImageField, file: File | undefined) {
     if (!file || !s) return
     if (file.size > MAX_LOGO_BYTES) return setMessage({ kind: 'error', text: t('logoTooBig') })
     setBusy(true)
     setMessage(null)
     const ext = file.name.split('.').pop()?.toLowerCase() ?? 'png'
-    const path = `logo-${Date.now()}.${ext}`
+    const path = `${field === 'logo_url' ? 'logo' : 'signature'}-${Date.now()}.${ext}`
     const { error: upErr } = await supabase.storage.from('branding').upload(path, file, { contentType: file.type })
     if (upErr) {
       setBusy(false)
       return setMessage({ kind: 'error', text: t('errorGeneric', { message: upErr.message }) })
     }
     const url = supabase.storage.from('branding').getPublicUrl(path).data.publicUrl
-    const old = s.logo_url
-    const { error } = await supabase.from('studio_settings').update({ logo_url: url }).eq('id', true)
+    const old = s[field]
+    const { error } = await supabase.from('studio_settings').update({ [field]: url }).eq('id', true)
     if (!error && old) await removeStoredLogo(old)
     setBusy(false)
     if (error) return setMessage({ kind: 'error', text: t('errorGeneric', { message: error.message }) })
-    setS({ ...s, logo_url: url })
+    setS({ ...s, [field]: url })
     setMessage({ kind: 'success', text: t('saved') })
   }
 
-  async function onRemoveLogo() {
-    if (!s?.logo_url) return
+  async function onRemoveImage(field: ImageField) {
+    const old = s?.[field]
+    if (!s || !old) return
     setBusy(true)
-    const { error } = await supabase.from('studio_settings').update({ logo_url: null }).eq('id', true)
-    if (!error) await removeStoredLogo(s.logo_url)
+    const { error } = await supabase.from('studio_settings').update({ [field]: null }).eq('id', true)
+    if (!error) await removeStoredLogo(old)
     setBusy(false)
     if (error) return setMessage({ kind: 'error', text: t('errorGeneric', { message: error.message }) })
-    setS({ ...s, logo_url: null })
+    setS({ ...s, [field]: null })
   }
+
+  const imageSlot = (field: ImageField, label: string, upload: string, change: string, remove: string, help: string, wide = false) => (
+    <div className="flex flex-wrap items-center gap-4">
+      <div className={`flex h-20 ${wide ? 'w-40' : 'w-20'} items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white`}>
+        {s[field] ? <img src={s[field]!} alt={label} className="h-full w-full object-contain" /> : <span className="text-xs text-slate-400">{label}</span>}
+      </div>
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-2">
+          <label className={`btn-secondary cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+            {s[field] ? change : upload}
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only"
+              onChange={(e) => { onImage(field, e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          {s[field] && <button type="button" className="btn-secondary" disabled={busy} onClick={() => onRemoveImage(field)}>{remove}</button>}
+        </div>
+        <p className="max-w-sm text-xs text-slate-500">{help}</p>
+      </div>
+    </div>
+  )
 
   return (
     <form onSubmit={onSave} className="space-y-5">
       <section className="card space-y-4 p-5">
         <h2 className="font-semibold">{t('studioDetails')}</h2>
 
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-            {s.logo_url ? <img src={s.logo_url} alt={t('logo')} className="h-full w-full object-contain" /> : <span className="text-xs text-slate-400">{t('logo')}</span>}
-          </div>
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-2">
-              <label className={`btn-secondary cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}>
-                {s.logo_url ? t('changeLogo') : t('uploadLogo')}
-                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only"
-                  onChange={(e) => { onLogo(e.target.files?.[0]); e.target.value = '' }} />
-              </label>
-              {s.logo_url && <button type="button" className="btn-secondary" disabled={busy} onClick={onRemoveLogo}>{t('removeLogo')}</button>}
-            </div>
-            <p className="text-xs text-slate-500">{t('logoHelp')}</p>
-          </div>
-        </div>
+        {imageSlot('logo_url', t('logo'), t('uploadLogo'), t('changeLogo'), t('removeLogo'), t('logoHelp'))}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('studioName')}>{(id) => <input id={id} className="input" value={s.name} onChange={(e) => set('name', e.target.value)} />}</Field>
@@ -102,6 +111,14 @@ export function StudioSettings() {
           </Field>
         </div>
         <Field label={t('address')}>{(id) => <textarea id={id} rows={2} className="input py-2" value={s.address} onChange={(e) => set('address', e.target.value)} />}</Field>
+
+        <div className="border-t border-slate-200 pt-4">
+          <h3 className="mb-3 text-sm font-semibold">{t('signature')}</h3>
+          {imageSlot('signature_url', t('signature'), t('uploadSignature'), t('changeSignature'), t('removeSignature'), t('signatureHelp'), true)}
+        </div>
+        <Field label={t('jurisdiction')} help={t('jurisdictionHelp')}>
+          {(id) => <input id={id} className="input max-w-xs" value={s.jurisdiction} onChange={(e) => set('jurisdiction', e.target.value)} />}
+        </Field>
 
       </section>
 

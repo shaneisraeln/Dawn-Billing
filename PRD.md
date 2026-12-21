@@ -9,7 +9,7 @@
 | Product | Dawn Billing (working name, after the project folder) |
 | For | The family photography studio, used by the owner's parents |
 | Status | Planning, nothing built yet |
-| Version of this doc | 2.1 (2026-12-21): live on Cloudflare |
+| Version of this doc | 2.2 (2026-12-21): owner's signature, E&OE and jurisdiction on bills; one-click email drafts |
 | Reference product | [PRO BILLING](https://bill.proproduct.in/), a SaaS for photo studios we studied for ideas. We are **not** copying its look, branding or code. |
 
 ---
@@ -160,7 +160,7 @@ Navigation: a standard left sidebar on the computer, a bottom bar on the phone (
 
 ## 7. Printed / shared documents
 
-*Since v2.0:* printed on **A5 portrait**; a bill shows studio, number, date, customer (name, phone, email), **description**, items, total. No discount, paid, balance or UPI QR. Shared as a private link by **WhatsApp** or **email** (opens the phone's or computer's mail app with subject, message and link; the parent presses Send).
+*Since v2.0:* printed on **A5 portrait**; a bill shows studio, number, date, customer (name, phone, email), **description**, items, total. *Since v2.2:* ends with "For <studio>", the **owner's signature** and "Authorised Signatory" (right), the thank-you note, then **E&OE** (bottom left) and **Subject to <city> Jurisdiction** (bottom middle; city in Settings, default Coimbatore). No discount, paid, balance or UPI QR. Shared as a private link by **WhatsApp** or **email** (opens the phone's or computer's mail app with subject, message and link; the parent presses Send).
 
 
 Both bill and quotation:
@@ -317,6 +317,9 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | 2026-12-19 | Upcoming events also shows dates from open (draft/sent, not expired) quotations, marked "Not confirmed" | Avoids double-booking a date while a customer is still deciding |
 | 2026-12-19 | Deploy by direct upload (`wrangler pages deploy`) from this computer; no GitHub needed | Fewer accounts for the owner to manage |
 | 2026-12-21 | Deploy changed to Cloudflare Pages **connected to GitHub** (`shaneisraeln/Dawn-Billing`, branch `main`, root `app`): every push publishes automatically. Vercel considered and rejected | Owner chose GitHub auto-deploy; Vercel's free plan is non-commercial only, Cloudflare's free plan allows business use. Build stops if the Supabase settings are missing or contain the secret key |
+| 2026-12-21 | Owner's signature on every bill, uploaded in **Settings → Studio** (stored in the `branding` bucket), **never committed** to Git (`app/assets/` is ignored) | A signature image in a possibly public repo invites forgery; uploading keeps it changeable |
+| 2026-12-21 | "E&OE" and "Subject to <city> Jurisdiction" printed at the end of bills, in English on Tamil bills too; city editable in Settings | Owner's request; standard wording on Indian bills ("Subject to", not "Subjected to") |
+| 2026-12-21 | **One-click email drafts**: on a computer, Gmail (or Outlook) opens in the browser with recipient, subject and message, using the signed-in email's account (`authuser`); on a phone, the phone's mail app via `mailto:`. Per-device override in Settings → Account | Owner wants to send from the logged-in account with one click; web compose links are reliable on computers, app links on phones |
 | 2026-12-21 | Third login added for the studio's own email (shared, same access as the parents) | Owner's choice. If its password is shared widely, reset it with `reset-password.mjs` (which also signs it out everywhere) |
 | 2026-12-21 | Hosted as a Cloudflare **Worker with static assets** (`app/wrangler.jsonc`, single-page fallback, `_headers` for security) rather than a Pages project | Cloudflare's dashboard created a Worker; it serves the same site, is free for business use, and was tested locally with `wrangler dev` (deep links and security headers) |
 | 2026-12-19 | Backups: weekly manual **Download backup** (JSON) kept in the owner's Google Drive; restore script for an empty project | Free Supabase plan cannot be relied on for backups |

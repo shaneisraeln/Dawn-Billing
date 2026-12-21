@@ -535,5 +535,17 @@ await test('Dashboard counts bills billed today and this month', async () => {
   assert(cancelled.today_billed === before.today_billed, 'cancelled bill not counted')
 })
 
+// ---- Bill footer: signature and jurisdiction --------------------------------
+await test('Shared bills carry the signature and jurisdiction; only members can change them', async () => {
+  const c = await signedIn(MEMBER)
+  const { data: b } = await c.rpc('create_bill', { p_customer: {}, p_lines: LINE })
+  const { data: shared } = await client().rpc('get_shared_document', { token: b.share_token })
+  assert('signature_url' in shared.studio && shared.studio.jurisdiction, JSON.stringify(shared.studio))
+  const out = await signedIn(OUTSIDER)
+  await out.from('studio_settings').update({ jurisdiction: 'Hacked' }).eq('id', true)
+  const { data: after } = await client().rpc('get_shared_document', { token: b.share_token })
+  assert(after.studio.jurisdiction !== 'Hacked', 'outsider must not change the jurisdiction')
+})
+
 console.log(failed ? `\n${failed} test(s) failed` : '\nAll authentication tests passed')
 process.exit(failed ? 1 : 0)

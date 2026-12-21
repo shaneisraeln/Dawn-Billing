@@ -5,10 +5,13 @@ import { Badge, Notice } from '../../components/ui'
 import { useI18n } from '../../i18n/I18nProvider'
 import { formatDate, QUOTATION_STATUS, shareUrl, type QuotationStatus, type SharedQuotation } from '../../lib/document'
 import { supabase } from '../../lib/supabase'
-import { emailSubject, emailUrl, quotationMessage, whatsappUrl, type WhatsappTemplates } from '../../lib/whatsapp'
+import { useAuth } from '../../auth/AuthProvider'
+import { composeEmail } from '../../lib/mail'
+import { emailSubject, quotationMessage, whatsappUrl, type WhatsappTemplates } from '../../lib/whatsapp'
 
 export function QuotationDetail() {
   const { t } = useI18n()
+  const { session } = useAuth()
   const { id = '' } = useParams()
   const location = useLocation()
   const justSaved = (location.state as { justSaved?: boolean } | null)?.justSaved
@@ -101,7 +104,10 @@ export function QuotationDetail() {
           onClick={() => { if (rawStatus === 'draft') setStatus('sent') }}>
           {t('sendWhatsApp')}
         </a>
-        <a className="btn-secondary" href={emailUrl(doc.customer?.email, emailSubject('quotation', doc.language, doc.studio.name, doc.number), message)}
+        <a className="btn-secondary" {...(() => {
+          const m = composeEmail({ to: doc.customer?.email, subject: emailSubject('quotation', doc.language, doc.studio.name, doc.number), body: message, from: session?.user.email })
+          return { href: m.url, ...(m.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {}) }
+        })()}
           onClick={() => { if (rawStatus === 'draft') setStatus('sent') }}>
           {t('sendEmail')}
         </a>

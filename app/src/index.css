@@ -56,9 +56,12 @@ body {
   .bill-doc h1 {
     font-size: 13pt;
   }
-  .bill-doc img {
+  .bill-doc .doc-logo {
     max-height: 14mm;
     max-width: 14mm;
+  }
+  .bill-doc .doc-signature {
+    height: 14mm;
   }
   .bill-doc table,
   .bill-doc dl,

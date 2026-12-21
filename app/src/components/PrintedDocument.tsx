@@ -26,7 +26,7 @@ export function PrintedDocument({ doc }: { doc: SharedDoc }) {
     <article lang={lang} className="bill-doc mx-auto w-full max-w-[720px] bg-white text-slate-900 print:max-w-none">
       <header className="flex flex-col gap-3 border-b-2 border-slate-800 pb-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4 print:flex-row print:items-start print:justify-between">
         <div className="flex items-start gap-3">
-          {studio.logo_url && <img src={studio.logo_url} alt="" className="h-16 w-16 object-contain" />}
+          {studio.logo_url && <img src={studio.logo_url} alt="" className="doc-logo h-16 w-16 object-contain" />}
           <div>
             <h1 className="text-xl font-bold leading-tight">{studio.name}</h1>
             {studio.address && <p className="whitespace-pre-line text-sm text-slate-600">{studio.address}</p>}
@@ -96,7 +96,27 @@ export function PrintedDocument({ doc }: { doc: SharedDoc }) {
         </Section>
       )}
 
-      {footer && <footer className="mt-8 border-t border-slate-200 pt-3 text-center text-sm text-slate-600">{footer}</footer>}
+      {isBill && (
+        <div className="mt-6 flex justify-end break-inside-avoid">
+          <div className="w-48 text-center text-xs text-slate-700">
+            <div>{T('forStudio', { studio: studio.name })}</div>
+            {studio.signature_url
+              ? <img src={studio.signature_url} alt={T('authorisedSignatory')} className="doc-signature mx-auto my-1 h-14 max-w-full object-contain" />
+              : <div className="h-14" />}
+            <div className="border-t border-slate-400 pt-1 font-medium">{T('authorisedSignatory')}</div>
+          </div>
+        </div>
+      )}
+
+      {footer && <footer className="mt-6 border-t border-slate-200 pt-3 text-center text-sm text-slate-600">{footer}</footer>}
+
+      {isBill && (
+        <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-end gap-2 text-[11px] text-slate-600 break-inside-avoid">
+          <span className="font-semibold">E&amp;OE</span>
+          <span className="text-center">{T('jurisdictionLine', { city: studio.jurisdiction || 'Coimbatore' })}</span>
+          <span />
+        </div>
+      )}
     </article>
   )
 }

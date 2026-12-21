@@ -30,3 +30,6 @@ dist-ssr
 
 # Cloudflare local test runner files
 .wrangler/
+
+# Private images (e.g. the owner's signature): upload them in Settings, never commit
+/assets/
