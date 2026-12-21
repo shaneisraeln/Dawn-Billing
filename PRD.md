@@ -27,7 +27,8 @@ The software must fix those two problems first. Everything else comes after.
 
 | User | Notes |
 |---|---|
-| The two parents (owners) | The only users. Not technical. Comfortable with WhatsApp and UPI on a phone. Use Tamil and English. |
+| The two parents (owners) | The main users. Not technical. Comfortable with WhatsApp and UPI on a phone. Use Tamil and English. |
+| Studio login (shared) | One extra login on the studio's own email, e.g. for the shop computer. Same access as the parents. Added 2026-12-21. |
 
 No staff accounts, no customer logins. Customers only see read-only share links (quotation or bill).
 
@@ -224,7 +225,7 @@ Derived (views or computed in queries, never stored by hand): subtotal, total, p
 The app holds customer names, phone numbers and money records. **Nobody except the two parents may get in.**
 
 **Who can sign in**
-- Exactly two accounts, one per parent, created by us in the Supabase dashboard. No other accounts exist.
+- Only the accounts the owner creates with `add-member.mjs`: one per parent plus one shared **studio** login (since 2026-12-21). No other accounts exist.
 - **Public sign-up is disabled** in Supabase. The sign-in screen has no "Create account" link.
 - An allowlist table `studio_members` (user_id, name, role = `owner`) lists the two parents. Being signed in is not enough: every database rule also checks the user is in `studio_members`. This protects the data even if sign-up were turned on by mistake.
 
@@ -316,6 +317,7 @@ Each milestone ends with something the parents can try. Acceptance criteria must
 | 2026-12-19 | Upcoming events also shows dates from open (draft/sent, not expired) quotations, marked "Not confirmed" | Avoids double-booking a date while a customer is still deciding |
 | 2026-12-19 | Deploy by direct upload (`wrangler pages deploy`) from this computer; no GitHub needed | Fewer accounts for the owner to manage |
 | 2026-12-21 | Deploy changed to Cloudflare Pages **connected to GitHub** (`shaneisraeln/Dawn-Billing`, branch `main`, root `app`): every push publishes automatically. Vercel considered and rejected | Owner chose GitHub auto-deploy; Vercel's free plan is non-commercial only, Cloudflare's free plan allows business use. Build stops if the Supabase settings are missing or contain the secret key |
+| 2026-12-21 | Third login added for the studio's own email (shared, same access as the parents) | Owner's choice. If its password is shared widely, reset it with `reset-password.mjs` (which also signs it out everywhere) |
 | 2026-12-21 | Hosted as a Cloudflare **Worker with static assets** (`app/wrangler.jsonc`, single-page fallback, `_headers` for security) rather than a Pages project | Cloudflare's dashboard created a Worker; it serves the same site, is free for business use, and was tested locally with `wrangler dev` (deep links and security headers) |
 | 2026-12-19 | Backups: weekly manual **Download backup** (JSON) kept in the owner's Google Drive; restore script for an empty project | Free Supabase plan cannot be relied on for backups |
 | 2026-12-19 | Password resets by the owner with `reset-password.mjs`; app's email reset kept but not relied on | Supabase's free built-in email is heavily limited |
